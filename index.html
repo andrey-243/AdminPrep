@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="AdminPrep | personal Salesforce Platform Administrator certification study hub.">
+  <title>AdminPrep | Salesforce Administrator Study Hub</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="AdminPrep">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script src="data/app-data.js" defer></script>
+  <script src="data/hard-mock-data.js" defer></script>
+  <script src="data/hard-mock-10-12.js" defer></script>
+  <script src="data/tool-drill-data.js" defer></script>
+  <script src="assets/js/i18n.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#dashboard" aria-label="AdminPrep home">
+        <span class="brand-mark"><svg aria-hidden="true" class="lucide lucide-graduation-cap" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/> <path d="M22 10v6"/> <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/> </svg></span>
+        <span class="brand-copy"><strong>AdminPrep</strong><small>SALESFORCE STUDY HUB</small></span>
+      </a>
+      <div class="sidebar-label" data-i18n="workspace">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-page="dashboard"><svg aria-hidden="true" class="lucide lucide-layout-dashboard" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <rect width="7" height="9" x="3" y="3" rx="1"/> <rect width="7" height="5" x="14" y="3" rx="1"/> <rect width="7" height="9" x="14" y="12" rx="1"/> <rect width="7" height="5" x="3" y="16" rx="1"/> </svg><span data-i18n="dashboard">Dashboard</span></button>
+        <button class="nav-item" data-page="practice"><svg aria-hidden="true" class="lucide lucide-brain" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M12 18V5"/> <path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/> <path d="M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294"/> <path d="M17.996 5.125a4 4 0 0 1 2.526 5.77"/> <path d="M18 18a4 4 0 0 0 2-7.465"/> <path d="M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517"/> <path d="M6 18a4 4 0 0 1-2-7.465"/> <path d="M6.004 5.125a4 4 0 0 0-2.526 5.77"/> </svg><span data-i18n="practiceCenter">Practice center</span></button>
+        <button class="nav-item" data-page="knowledge"><svg aria-hidden="true" class="lucide lucide-library" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="m16 6 4 14"/> <path d="M12 6v14"/> <path d="M8 8v12"/> <path d="M4 4v16"/> </svg><span data-i18n="knowledgeBase">Knowledge base</span></button>
+        <button class="nav-item" data-page="revision"><svg aria-hidden="true" class="lucide lucide-bookmark-check" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/> <path d="m9 10 2 2 4-4"/> </svg><span data-i18n="revisionSheet">My revision sheet</span><span class="nav-count hidden" id="revisionSheetCount">0</span></button>
+        <button class="nav-item" data-page="progress"><svg aria-hidden="true" class="lucide lucide-chart-no-axes-combined" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M12 16v5"/> <path d="M16 14.639V21"/> <path d="M20 10.656V21"/> <path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/> <path d="M4 18.463V21"/> <path d="M8 14.656V21"/> </svg><span data-i18n="myProgress">My progress</span></button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-tip">
+        <div class="tip-icon"><svg aria-hidden="true" class="lucide lucide-lightbulb" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/> <path d="M9 18h6"/> <path d="M10 22h4"/> </svg></div>
+        <strong data-i18n="studyTipTitle">Study tip</strong>
+        <p data-i18n="studyTip">Understand why a feature is the right fit, not just what it does.</p>
+      </div>
+      <button class="nav-item settings-nav" data-page="settings"><svg aria-hidden="true" class="lucide lucide-settings" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/> <circle cx="12" cy="12" r="3"/> </svg><span data-i18n="settings">Settings</span></button>
+      <div class="sidebar-footer"><span class="status-dot"></span><span data-i18n="localWorkspace">Local workspace</span><span class="footer-version">V1.11.0</span></div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="mobileMenu" aria-label="Open menu"><svg aria-hidden="true" class="lucide lucide-menu" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M4 5h16"/> <path d="M4 12h16"/> <path d="M4 19h16"/> </svg></button>
+        <div class="breadcrumb"><span data-i18n="workspace">Workspace</span><svg aria-hidden="true" class="lucide lucide-chevron-right" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="m9 18 6-6-6-6"/> </svg><strong id="breadcrumbCurrent">Dashboard</strong></div>
+        <div class="topbar-actions">
+          <label class="global-search"><svg aria-hidden="true" class="lucide lucide-search" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="m21 21-4.34-4.34"/> <circle cx="11" cy="11" r="8"/> </svg><input id="globalSearch" type="search" placeholder="Search topics, terms..." data-i18n-placeholder="searchPlaceholder"><kbd>Ctrl K</kbd></label>
+          <button class="language-switch" id="languageToggle" title="Switch language"><span id="languageLabel">FR</span><svg aria-hidden="true" class="lucide lucide-languages" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="m5 8 6 6"/> <path d="m4 14 6-6 2-3"/> <path d="M2 5h12"/> <path d="M7 2h1"/> <path d="m22 22-5-10-5 10"/> <path d="M14 18h6"/> </svg></button>
+          <button class="icon-button" id="themeToggle" title="Toggle theme" aria-label="Toggle theme"><svg aria-hidden="true" class="lucide lucide-moon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/> </svg></button>
+          <div class="avatar">AP</div>
+        </div>
+      </header>
+      <div id="searchResults" class="search-results hidden"></div>
+      <div class="page-content" id="pageContent" tabindex="-1"></div>
+      <footer class="main-footer"><span>AdminPrep <span class="muted">· Salesforce Platform Administrator</span></span><span data-i18n="footerLocal">Your study data stays on this device.</span></footer>
+    </main>
+  </div>
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  <div class="term-tip hidden" id="termTip" role="tooltip"></div>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+</body>
+</html>

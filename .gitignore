@@ -1,0 +1,5 @@
+ressources/
+*.epub
+adminprep-backup-*.json
+.vercel/
+*.md
