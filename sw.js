@@ -2,7 +2,7 @@
 // Strategy: network first, cache as fallback. Online, you always get the latest
 // version; offline, the last cached copy is served. Bump CACHE when the file list changes.
 
-const CACHE = 'adminprep-v1';
+const CACHE = 'adminprep-v2';
 const FILES = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const FILES = [
   './data/app-data.js',
   './data/hard-mock-data.js',
   './data/hard-mock-10-12.js',
+  './data/hard-mock-13-15.js',
   './data/tool-drill-data.js',
 ];
 

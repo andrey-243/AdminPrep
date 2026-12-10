@@ -387,7 +387,7 @@
   // ---------------------------------------------------------------------------
 
   function renderDashboard() {
-    const last = state.quizAttempts.at(-1);
+    const last = realAttempts().at(-1);
     const lesson = getLesson(state.lastLessonId);
     const topic = getTopic(state.lastLessonId, state.lastTopicId);
 
@@ -778,7 +778,7 @@
    * Priority: never seen, then missed last time, then the rest, so the result reflects understanding, not memory.
    */
   function startDiagnostic() {
-    const seen = new Set((state.quizAttempts || []).flatMap(a => a.questionIds || []));
+    const seen = new Set(realAttempts().flatMap(a => a.questionIds || []));
     const wrong = new Set(state.wrongQuestionIds || []);
     const rank = q => (!seen.has(q.id) ? 0 : wrong.has(q.id) ? 1 : 2);
     const pool = diagnosticPool();
@@ -868,7 +868,7 @@
 
   /** All mock attempts, each with a series number (older attempts are numbered on the fly). */
   function getMockHistory() {
-    const raw = (state.quizAttempts || []).filter(a => a.mode === 'mock');
+    const raw = realAttempts().filter(a => a.mode === 'mock');
     let next = Math.max(
       raw.some(a => !Number.isInteger(a.seriesNo) && !Array.isArray(a.questionIds)) ? 2 : 1,
       ...raw.filter(a => Number.isInteger(a.seriesNo)).map(a => a.seriesNo + 1),
@@ -951,11 +951,28 @@
 
   const remainingSeconds = () => Math.max(0, Math.ceil((quiz.deadline - Date.now()) / 1000));
 
+  /** A mock attempt where no answer was given (app closed by mistake, timer expired): ignored everywhere. */
+  function isEmptyAttempt(a) {
+    const blank = x => x.selected === undefined || x.selected === null || (Array.isArray(x.selected) && !x.selected.length);
+    return a.mode === 'mock' && !a.correct && Array.isArray(a.reviewItems) && a.reviewItems.length === a.total && a.reviewItems.every(blank);
+  }
+
+  function realAttempts() {
+    return (state.quizAttempts || []).filter(a => !isEmptyAttempt(a));
+  }
+
   function finishMock() {
     if (!quiz || quiz.finished) return;
     clearInterval(mockTimer);
     quiz.finished = true;
     clearQuizProgress();
+    // Nothing answered: not a real attempt, so nothing is recorded.
+    if (!quiz.questions.some((q, i) => selectedList(quiz.answers[i]).length)) {
+      quiz = null;
+      toast(t('emptyMockDiscarded'));
+      setPage('practice');
+      return;
+    }
     resultTab = 'errors';
     const all = new Set(quiz.questions.map(q => q.id));
     const missed = new Set(quiz.questions.filter((q, i) => !answerIsCorrect(q, quiz.answers[i])).map(q => q.id));
@@ -1644,7 +1661,7 @@
     let otherCorrect = 0; // attempts without per-question detail: overall evidence only
     let otherWeight = 0;
 
-    (state.quizAttempts || []).forEach(a => {
+    realAttempts().forEach(a => {
       const results = attemptResults(a);
       if (results) {
         results.forEach(r => answers.set(r.id, [...(answers.get(r.id) || []), withPartial ? r.credit : Number(r.ok)]));
