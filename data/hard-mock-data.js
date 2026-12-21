@@ -128,6 +128,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Use validation rules",
         "fr": "Utiliser des Validation Rules"
+      },
+      {
+        "en": "Use manual sharing on every Opportunity",
+        "fr": "Partager manuellement chaque Opportunity"
       }
     ],
     "answer": [
@@ -143,13 +147,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Set OWD to Public Read/Write does not fit this scenario: Private sets the restrictive baseline; the role hierarchy can open access upward.",
-        "Use validation rules does not fit this scenario: Private sets the restrictive baseline; the role hierarchy can open access upward."
+        "Use validation rules does not fit this scenario: Private sets the restrictive baseline; the role hierarchy can open access upward.",
+        "Manual sharing grants one record at a time; it does not give managers automatic access to their team’s records."
       ],
       "fr": [
         "",
         "",
         "OWD Public Read/Write ne convient pas à ce scénario : Private définit la base restrictive ; la hiérarchie peut ouvrir l’accès aux niveaux supérieurs.",
-        "Utiliser des Validation Rules ne convient pas à ce scénario : Private définit la base restrictive ; la hiérarchie peut ouvrir l’accès aux niveaux supérieurs."
+        "Utiliser des Validation Rules ne convient pas à ce scénario : Private définit la base restrictive ; la hiérarchie peut ouvrir l’accès aux niveaux supérieurs.",
+        "Le partage manuel s’applique record par record ; il ne donne pas aux managers un accès automatique aux records de leur équipe."
       ]
     }
   },
@@ -467,6 +473,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Separate objects",
         "fr": "Objets distincts"
+      },
+      {
+        "en": "Separate Lightning apps",
+        "fr": "Applications Lightning distinctes"
       }
     ],
     "answer": [
@@ -482,13 +492,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Different OWD per Record Type does not fit this scenario: Record Types select business processes and can be mapped to layouts by profile.",
-        "Separate objects does not fit this scenario: Record Types select business processes and can be mapped to layouts by profile."
+        "Separate objects does not fit this scenario: Record Types select business processes and can be mapped to layouts by profile.",
+        "An app changes navigation; it does not define Case statuses or layouts per team."
       ],
       "fr": [
         "",
         "",
         "OWD différent par Record Type ne convient pas à ce scénario : Les Record Types sélectionnent des processus et peuvent être associés à des layouts par Profile.",
-        "Objets distincts ne convient pas à ce scénario : Les Record Types sélectionnent des processus et peuvent être associés à des layouts par Profile."
+        "Objets distincts ne convient pas à ce scénario : Les Record Types sélectionnent des processus et peuvent être associés à des layouts par Profile.",
+        "Une application change la navigation ; elle ne définit ni les statuts de Case ni les mises en page par équipe."
       ]
     }
   },
@@ -736,7 +748,7 @@ window.ADMINPREP_DATA.hardMockQuestions = [
     "id": "hard4-q16",
     "domain": "objects",
     "lessonId": "lesson-03",
-    "topicId": "security-layers",
+    "topicId": "page-layouts",
     "type": "single",
     "question": {
       "en": "A field must be visible to everyone but editable only by a manager. Which control determines whether users can edit its value?",
@@ -1430,6 +1442,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Lead queues",
         "fr": "Queues de Leads"
+      },
+      {
+        "en": "Escalation Rules",
+        "fr": "Escalation Rules"
       }
     ],
     "answer": [
@@ -1445,13 +1461,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Campaigns does not fit this scenario: Entitlements and milestones model service levels and time-based support commitments.",
-        "Lead queues does not fit this scenario: Entitlements and milestones model service levels and time-based support commitments."
+        "Lead queues does not fit this scenario: Entitlements and milestones model service levels and time-based support commitments.",
+        "Escalation Rules reassign or notify after a delay; they do not model the response and resolution targets of a contract."
       ],
       "fr": [
         "",
         "",
         "Campaigns ne convient pas à ce scénario : Entitlements et Milestones modélisent les niveaux de service et engagements temporels.",
-        "Queues de Leads ne convient pas à ce scénario : Entitlements et Milestones modélisent les niveaux de service et engagements temporels."
+        "Queues de Leads ne convient pas à ce scénario : Entitlements et Milestones modélisent les niveaux de service et engagements temporels.",
+        "Les Escalation Rules réaffectent ou notifient après un délai ; elles ne modélisent pas les objectifs de réponse et de résolution d’un contrat."
       ]
     }
   },
@@ -1481,6 +1499,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Note for the task",
         "fr": "Note pour la tâche"
+      },
+      {
+        "en": "Chatter post for the meeting",
+        "fr": "Publication Chatter pour le rendez-vous"
       }
     ],
     "answer": [
@@ -1496,13 +1518,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Campaign for the meeting does not fit this scenario: Events have scheduled duration; Tasks represent to-dos.",
-        "Note for the task does not fit this scenario: Events have scheduled duration; Tasks represent to-dos."
+        "Note for the task does not fit this scenario: Events have scheduled duration; Tasks represent to-dos.",
+        "A Chatter post shares an update; it is not a dated calendar activity."
       ],
       "fr": [
         "",
         "",
         "Campaign pour le rendez-vous ne convient pas à ce scénario : Les Events ont une durée planifiée ; les Tasks représentent des actions à faire.",
-        "Note pour la tâche ne convient pas à ce scénario : Les Events ont une durée planifiée ; les Tasks représentent des actions à faire."
+        "Note pour la tâche ne convient pas à ce scénario : Les Events ont une durée planifiée ; les Tasks représentent des actions à faire.",
+        "Une publication Chatter partage une information ; ce n’est pas une activité datée dans le calendrier."
       ]
     }
   },
@@ -1580,6 +1604,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Enable email approvals",
         "fr": "Activer les approbations par email"
+      },
+      {
+        "en": "Add fields to the Compact Layout",
+        "fr": "Ajouter des champs à la Compact Layout"
       }
     ],
     "answer": [
@@ -1595,13 +1623,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Change report folder sharing does not fit this scenario: Caching supports offline viewing; offline create/edit/delete enables offline changes.",
-        "Enable email approvals does not fit this scenario: Caching supports offline viewing; offline create/edit/delete enables offline changes."
+        "Enable email approvals does not fit this scenario: Caching supports offline viewing; offline create/edit/delete enables offline changes.",
+        "A Compact Layout chooses the key fields shown on a record; it does not make records available or editable offline."
       ],
       "fr": [
         "",
         "",
         "Modifier le partage des rapports ne convient pas à ce scénario : Le caching permet la consultation hors ligne ; create/edit/delete permet les modifications hors ligne.",
-        "Activer les approbations par email ne convient pas à ce scénario : Le caching permet la consultation hors ligne ; create/edit/delete permet les modifications hors ligne."
+        "Activer les approbations par email ne convient pas à ce scénario : Le caching permet la consultation hors ligne ; create/edit/delete permet les modifications hors ligne.",
+        "La Compact Layout choisit les champs clés affichés ; elle ne rend pas les records consultables ou modifiables hors ligne."
       ]
     }
   },
@@ -2879,6 +2909,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Use the most permissive role",
         "fr": "Utiliser le rôle le plus permissif"
+      },
+      {
+        "en": "Remove the field from the page layout",
+        "fr": "Retirer le champ de la page layout"
       }
     ],
     "answer": [
@@ -2894,13 +2928,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Prompt label grants access does not fit this scenario: Grounded CRM retrieval must respect execution context and access controls.",
-        "Use the most permissive role does not fit this scenario: Grounded CRM retrieval must respect execution context and access controls."
+        "Use the most permissive role does not fit this scenario: Grounded CRM retrieval must respect execution context and access controls.",
+        "A page layout only hides the field on screen; grounded retrieval depends on field access, not on layouts."
       ],
       "fr": [
         "",
         "",
         "Le libellé du prompt accorde l’accès ne convient pas à ce scénario : La récupération CRM via grounding doit respecter le contexte et les contrôles d’accès.",
-        "Utiliser le rôle le plus permissif ne convient pas à ce scénario : La récupération CRM via grounding doit respecter le contexte et les contrôles d’accès."
+        "Utiliser le rôle le plus permissif ne convient pas à ce scénario : La récupération CRM via grounding doit respecter le contexte et les contrôles d’accès.",
+        "La page layout masque seulement le champ à l’écran ; le grounding dépend de l’accès au champ, pas de la mise en page."
       ]
     }
   },
@@ -3362,6 +3398,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Separate OWD per status",
         "fr": "OWD distinct selon le statut"
+      },
+      {
+        "en": "A separate support queue per team",
+        "fr": "Une queue de support par équipe"
       }
     ],
     "answer": [
@@ -3377,13 +3417,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Separate Case objects does not fit this scenario: Record Types can select the relevant Business Process and page layout for the user’s workflow.",
-        "Separate OWD per status does not fit this scenario: Record Types can select the relevant Business Process and page layout for the user’s workflow."
+        "Separate OWD per status does not fit this scenario: Record Types can select the relevant Business Process and page layout for the user’s workflow.",
+        "A queue shares ownership of work; it does not change the status values available to a team."
       ],
       "fr": [
         "",
         "",
         "Objets Case séparés ne convient pas à ce scénario : Les Record Types sélectionnent le Business Process et le Page Layout adaptés au workflow.",
-        "OWD distinct selon le statut ne convient pas à ce scénario : Les Record Types sélectionnent le Business Process et le Page Layout adaptés au workflow."
+        "OWD distinct selon le statut ne convient pas à ce scénario : Les Record Types sélectionnent le Business Process et le Page Layout adaptés au workflow.",
+        "Une queue partage la propriété du travail ; elle ne change pas les valeurs de statut proposées à une équipe."
       ]
     }
   },
@@ -4133,6 +4175,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Campaign Influence",
         "fr": "Campaign Influence"
+      },
+      {
+        "en": "Web-to-Lead",
+        "fr": "Web-to-Lead"
       }
     ],
     "answer": [
@@ -4148,13 +4194,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Escalation Rule only does not fit this scenario: Auto-response acknowledges the customer; assignment determines the case owner or queue.",
-        "Campaign Influence does not fit this scenario: Auto-response acknowledges the customer; assignment determines the case owner or queue."
+        "Campaign Influence does not fit this scenario: Auto-response acknowledges the customer; assignment determines the case owner or queue.",
+        "Web-to-Lead creates Leads, not Cases; it neither acknowledges nor routes a Case."
       ],
       "fr": [
         "",
         "",
         "Escalation Rule uniquement ne convient pas à ce scénario : Auto-Response confirme au client ; Assignment détermine le propriétaire ou la queue.",
-        "Campaign Influence ne convient pas à ce scénario : Auto-Response confirme au client ; Assignment détermine le propriétaire ou la queue."
+        "Campaign Influence ne convient pas à ce scénario : Auto-Response confirme au client ; Assignment détermine le propriétaire ou la queue.",
+        "Web-to-Lead crée des Leads, pas des Cases ; il n’accuse pas réception d’un Case et ne le route pas."
       ]
     }
   },
@@ -4376,6 +4424,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Note for callback",
         "fr": "Note pour le rappel"
+      },
+      {
+        "en": "Case for the visit",
+        "fr": "Case pour la visite"
       }
     ],
     "answer": [
@@ -4391,13 +4443,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Campaign for visit does not fit this scenario: Events have scheduled duration; Tasks track to-dos and may have due dates.",
-        "Note for callback does not fit this scenario: Events have scheduled duration; Tasks track to-dos and may have due dates."
+        "Note for callback does not fit this scenario: Events have scheduled duration; Tasks track to-dos and may have due dates.",
+        "A Case records a customer issue; it is not a scheduled visit with a start and end time."
       ],
       "fr": [
         "",
         "",
         "Campaign pour la visite ne convient pas à ce scénario : Les Events ont une durée planifiée ; les Tasks suivent les actions et peuvent avoir une échéance.",
-        "Note pour le rappel ne convient pas à ce scénario : Les Events ont une durée planifiée ; les Tasks suivent les actions et peuvent avoir une échéance."
+        "Note pour le rappel ne convient pas à ce scénario : Les Events ont une durée planifiée ; les Tasks suivent les actions et peuvent avoir une échéance.",
+        "Un Case enregistre un problème client ; ce n’est pas une visite planifiée avec un début et une fin."
       ]
     }
   },
@@ -4475,6 +4529,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Change fiscal year",
         "fr": "Modifier l’exercice fiscal"
+      },
+      {
+        "en": "Change the app navigation items",
+        "fr": "Modifier les éléments de navigation de l’application"
       }
     ],
     "answer": [
@@ -4490,13 +4548,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Enable report subscriptions does not fit this scenario: Caching supports offline access; the offline editing setting enables record changes.",
-        "Change fiscal year does not fit this scenario: Caching supports offline access; the offline editing setting enables record changes."
+        "Change fiscal year does not fit this scenario: Caching supports offline access; the offline editing setting enables record changes.",
+        "Navigation items decide what users see in the menu; they do not enable offline reading or editing."
       ],
       "fr": [
         "",
         "",
         "Activer les subscriptions ne convient pas à ce scénario : Le caching permet l’accès hors ligne ; le réglage d’édition permet les modifications.",
-        "Modifier l’exercice fiscal ne convient pas à ce scénario : Le caching permet l’accès hors ligne ; le réglage d’édition permet les modifications."
+        "Modifier l’exercice fiscal ne convient pas à ce scénario : Le caching permet l’accès hors ligne ; le réglage d’édition permet les modifications.",
+        "Les éléments de navigation décident de ce que l’utilisateur voit dans le menu ; ils n’activent ni la lecture ni la modification hors ligne."
       ]
     }
   },
@@ -4718,6 +4778,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Assignment Rule",
         "fr": "Assignment Rule"
+      },
+      {
+        "en": "Validation Rule",
+        "fr": "Validation Rule"
       }
     ],
     "answer": [
@@ -4733,13 +4797,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Sharing Rule does not fit this scenario: Matching Rules identify duplicates; Duplicate Rules define alerting or blocking behavior.",
-        "Assignment Rule does not fit this scenario: Matching Rules identify duplicates; Duplicate Rules define alerting or blocking behavior."
+        "Assignment Rule does not fit this scenario: Matching Rules identify duplicates; Duplicate Rules define alerting or blocking behavior.",
+        "A Validation Rule checks values on one record; it cannot compare records to find likely duplicates."
       ],
       "fr": [
         "",
         "",
         "Sharing Rule ne convient pas à ce scénario : Matching Rules détectent les doublons ; Duplicate Rules définissent alerte ou blocage.",
-        "Assignment Rule ne convient pas à ce scénario : Matching Rules détectent les doublons ; Duplicate Rules définissent alerte ou blocage."
+        "Assignment Rule ne convient pas à ce scénario : Matching Rules détectent les doublons ; Duplicate Rules définissent alerte ou blocage.",
+        "Une Validation Rule vérifie les valeurs d’un seul record ; elle ne compare pas les records pour trouver des doublons."
       ]
     }
   },
@@ -5585,6 +5651,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Remove all user access controls",
         "fr": "Supprimer les contrôles d’accès"
+      },
+      {
+        "en": "Add more CRM objects to the agent’s data",
+        "fr": "Ajouter plus d’objets CRM aux données de l’agent"
       }
     ],
     "answer": [
@@ -5600,13 +5670,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Grant Modify All to the agent does not fit this scenario: Source selection and instructions constrain the context; broad permissions are not a substitute for grounding design.",
-        "Remove all user access controls does not fit this scenario: Source selection and instructions constrain the context; broad permissions are not a substitute for grounding design."
+        "Remove all user access controls does not fit this scenario: Source selection and instructions constrain the context; broad permissions are not a substitute for grounding design.",
+        "More data widens the context; the need is to keep the agent on approved policy content only."
       ],
       "fr": [
         "",
         "",
         "Accorder Modify All à l’agent ne convient pas à ce scénario : Le choix des sources et les consignes limitent le contexte ; des permissions larges ne remplacent pas le grounding.",
-        "Supprimer les contrôles d’accès ne convient pas à ce scénario : Le choix des sources et les consignes limitent le contexte ; des permissions larges ne remplacent pas le grounding."
+        "Supprimer les contrôles d’accès ne convient pas à ce scénario : Le choix des sources et les consignes limitent le contexte ; des permissions larges ne remplacent pas le grounding.",
+        "Plus de données élargit le contexte ; le besoin est de limiter l’agent au contenu de politique approuvé."
       ]
     }
   },
@@ -5684,6 +5756,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Disable logging and testing",
         "fr": "Désactiver journalisation et tests"
+      },
+      {
+        "en": "Rename the agent to describe its role",
+        "fr": "Renommer l’agent pour décrire son rôle"
       }
     ],
     "answer": [
@@ -5699,13 +5775,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Grant broad access without review does not fit this scenario: Defined action instructions and tests verify intended behavior and guard failure cases.",
-        "Disable logging and testing does not fit this scenario: Defined action instructions and tests verify intended behavior and guard failure cases."
+        "Disable logging and testing does not fit this scenario: Defined action instructions and tests verify intended behavior and guard failure cases.",
+        "A name describes the agent; it does not limit which actions it takes or how they are tested."
       ],
       "fr": [
         "",
         "",
         "Accès large sans revue ne convient pas à ce scénario : Des consignes et tests vérifient le comportement attendu et les cas d’échec.",
-        "Désactiver journalisation et tests ne convient pas à ce scénario : Des consignes et tests vérifient le comportement attendu et les cas d’échec."
+        "Désactiver journalisation et tests ne convient pas à ce scénario : Des consignes et tests vérifient le comportement attendu et les cas d’échec.",
+        "Un nom décrit l’agent ; il ne limite pas les actions qu’il exécute ni la façon de les tester."
       ]
     }
   },
@@ -5831,6 +5909,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Set OWD to Public Read/Write",
         "fr": "OWD Public Read/Write"
+      },
+      {
+        "en": "Grant View All on Cases",
+        "fr": "Accorder View All sur les Cases"
       }
     ],
     "answer": [
@@ -5846,13 +5928,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Grant Modify All does not fit this scenario: Object permissions govern actions; OWD governs the baseline visibility of records.",
-        "Set OWD to Public Read/Write does not fit this scenario: Object permissions govern actions; OWD governs the baseline visibility of records."
+        "Set OWD to Public Read/Write does not fit this scenario: Object permissions govern actions; OWD governs the baseline visibility of records.",
+        "View All opens every Case to the contractor, which breaks the private visibility requirement."
       ],
       "fr": [
         "",
         "",
         "Accorder Modify All ne convient pas à ce scénario : Les permissions objet contrôlent les actions ; l’OWD contrôle la visibilité de base des records.",
-        "OWD Public Read/Write ne convient pas à ce scénario : Les permissions objet contrôlent les actions ; l’OWD contrôle la visibilité de base des records."
+        "OWD Public Read/Write ne convient pas à ce scénario : Les permissions objet contrôlent les actions ; l’OWD contrôle la visibilité de base des records.",
+        "View All ouvre tous les Cases au prestataire, ce qui casse l’exigence de visibilité privée."
       ]
     }
   },
@@ -7226,6 +7310,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Opportunity Split",
         "fr": "Opportunity Split"
+      },
+      {
+        "en": "Auto-Response Rule",
+        "fr": "Auto-Response Rule"
       }
     ],
     "answer": [
@@ -7241,13 +7329,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Campaign does not fit this scenario: Entitlements establish service coverage and milestones track time-based service targets.",
-        "Opportunity Split does not fit this scenario: Entitlements establish service coverage and milestones track time-based service targets."
+        "Opportunity Split does not fit this scenario: Entitlements establish service coverage and milestones track time-based service targets.",
+        "An Auto-Response Rule sends an acknowledgement; it does not track response and resolution checkpoints."
       ],
       "fr": [
         "",
         "",
         "Campaign ne convient pas à ce scénario : Les Entitlements définissent la couverture et les Milestones suivent les délais de service.",
-        "Opportunity Split ne convient pas à ce scénario : Les Entitlements définissent la couverture et les Milestones suivent les délais de service."
+        "Opportunity Split ne convient pas à ce scénario : Les Entitlements définissent la couverture et les Milestones suivent les délais de service.",
+        "Une Auto-Response Rule envoie un accusé de réception ; elle ne suit pas les étapes de réponse et de résolution."
       ]
     }
   },
@@ -7277,6 +7367,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Case Milestone",
         "fr": "Case Milestone"
+      },
+      {
+        "en": "Open Task due next week for the meeting",
+        "fr": "Task ouverte à échéance la semaine prochaine pour le rendez-vous"
       }
     ],
     "answer": [
@@ -7292,13 +7386,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Campaign Member does not fit this scenario: A logged call is a completed activity; an Event represents a scheduled appointment.",
-        "Case Milestone does not fit this scenario: A logged call is a completed activity; an Event represents a scheduled appointment."
+        "Case Milestone does not fit this scenario: A logged call is a completed activity; an Event represents a scheduled appointment.",
+        "A Task tracks a to-do with a due date; a meeting at a set time is an Event."
       ],
       "fr": [
         "",
         "",
         "Campaign Member ne convient pas à ce scénario : Un appel enregistré est une activité terminée ; un Event représente un rendez-vous planifié.",
-        "Case Milestone ne convient pas à ce scénario : Un appel enregistré est une activité terminée ; un Event représente un rendez-vous planifié."
+        "Case Milestone ne convient pas à ce scénario : Un appel enregistré est une activité terminée ; un Event représente un rendez-vous planifié.",
+        "Une Task suit une action avec une échéance ; un rendez-vous à heure fixe est un Event."
       ]
     }
   },
@@ -7568,6 +7664,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "Import children before resolving any parent key",
         "fr": "Importer les enfants sans résoudre les clés parent"
+      },
+      {
+        "en": "Data Import Wizard matching on record name",
+        "fr": "Data Import Wizard avec correspondance sur le nom"
       }
     ],
     "answer": [
@@ -7583,13 +7683,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Use owner names as unique IDs does not fit this scenario: External IDs allow matching records and mapping relationships without prior Salesforce IDs.",
-        "Import children before resolving any parent key does not fit this scenario: External IDs allow matching records and mapping relationships without prior Salesforce IDs."
+        "Import children before resolving any parent key does not fit this scenario: External IDs allow matching records and mapping relationships without prior Salesforce IDs.",
+        "Names are not unique keys; matching on name can link children to the wrong parent."
       ],
       "fr": [
         "",
         "",
         "Utiliser les noms des owners comme IDs ne convient pas à ce scénario : Les External IDs permettent le matching et le mapping des relations sans IDs Salesforce préalables.",
-        "Importer les enfants sans résoudre les clés parent ne convient pas à ce scénario : Les External IDs permettent le matching et le mapping des relations sans IDs Salesforce préalables."
+        "Importer les enfants sans résoudre les clés parent ne convient pas à ce scénario : Les External IDs permettent le matching et le mapping des relations sans IDs Salesforce préalables.",
+        "Un nom n’est pas une clé unique ; la correspondance sur le nom peut lier un enfant au mauvais parent."
       ]
     }
   },
@@ -10283,6 +10385,10 @@ window.ADMINPREP_DATA.hardMockQuestions = [
       {
         "en": "The task can be related to two Accounts at once",
         "fr": "La tâche peut être liée à deux Accounts à la fois"
+      },
+      {
+        "en": "The logged call is saved as an Event",
+        "fr": "L’appel enregistré est sauvegardé comme Event"
       }
     ],
     "answer": [
@@ -10298,13 +10404,15 @@ window.ADMINPREP_DATA.hardMockQuestions = [
         "",
         "",
         "Activity OWD options are Private or Controlled by Parent only.",
-        "\"Related To\" holds a single record; only contacts can be multiple with Shared Activities."
+        "\"Related To\" holds a single record; only contacts can be multiple with Shared Activities.",
+        "Log a Call creates a Task with status Completed, not an Event."
       ],
       "fr": [
         "",
         "",
         "Les options sont uniquement Private ou Controlled by Parent.",
-        "« Related To » ne contient qu’un record ; seuls les contacts peuvent être multiples."
+        "« Related To » ne contient qu’un record ; seuls les contacts peuvent être multiples.",
+        "Log a Call crée une Task au statut Completed, pas un Event."
       ]
     }
   },

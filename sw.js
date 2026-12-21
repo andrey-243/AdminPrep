@@ -2,7 +2,7 @@
 // Strategy: network first, cache as fallback. Online, you always get the latest
 // version; offline, the last cached copy is served. Bump CACHE when the file list changes.
 
-const CACHE = 'adminprep-v3';
+const CACHE = 'adminprep-v4';
 const FILES = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const FILES = [
   './assets/css/styles.css',
   './assets/js/app.js',
   './assets/js/i18n.js',
+  './assets/js/coach-grounding.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/apple-touch-icon.png',
@@ -18,6 +19,7 @@ const FILES = [
   './data/hard-mock-10-12.js',
   './data/hard-mock-13-15.js',
   './data/tool-drill-data.js',
+  './data/coach-facts.js',
 ];
 
 self.addEventListener('install', event => {

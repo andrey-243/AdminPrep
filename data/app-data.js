@@ -38,7 +38,13 @@ window.ADMINPREP_DATA = {
               "limitations": "Les vidéos de formation ne garantissent pas que chaque objectif actuel de l’examen soit couvert. Vérifie les évolutions dans la documentation Salesforce.",
               "exam": "Mémorise le format et les poids des domaines, mais ne te limite pas à apprendre les pourcentages. Entraîne-toi surtout sur des scénarios."
             }
-          }
+          },
+          "sources": [
+            {
+              "title": "Trailhead | Salesforce Certified Platform Administrator (credential and exam guide)",
+              "url": "https://trailhead.salesforce.com/credentials/administrator"
+            }
+          ]
         }
       ]
     },
@@ -1293,7 +1299,7 @@ window.ADMINPREP_DATA = {
               "overview": "• A Lead is an unqualified prospect.\n• Qualify it before treating it as a sales deal.",
               "how": "• Track status, source, owner and activities.\n• Assignment Rules route matching new leads to a user or queue.\n• Convert a qualified Lead into an Account and Contact, and optionally an Opportunity.",
               "use": "• Use Leads when marketing and sales qualify prospects before account-based selling.\n• Keep unqualified prospects as Leads.",
-              "comparisons": "• Lead = prospect à qualifier.\n• Contact = personne rattachée à un Account.\n• Lead conversion can create or match an Account and Contact; the Opportunity is optional.",
+              "comparisons": "• Lead = prospect to qualify.\n• Contact = person linked to an Account.\n• Lead conversion can create or match an Account and Contact; the Opportunity is optional.",
               "limitations": "• Conversion is intended for qualified prospects; it is not a duplicate-check or merge tool.\n• Assignment depends on rule activation and how the record is submitted.",
               "exam": "• Know the conversion outcome and the purpose of Lead Assignment Rules.\n• A Lead can be converted without creating an Opportunity.",
               "keyPoints": [
@@ -1344,13 +1350,13 @@ window.ADMINPREP_DATA = {
               "overview": "• A Campaign records a marketing initiative.\n• Campaign Members are usually Leads or Contacts included in it; supported Account Campaign Members can also include Accounts.",
               "how": "• Add Leads or Contacts as members.\n• Set member statuses such as Sent, Responded or Attended.\n• Mark which statuses count as responses to report campaign results.",
               "use": "• Track an event, email, webinar or other marketing effort.\n• Compare member engagement and associated pipeline.",
-              "comparisons": "• Campaign = initiative.\n• Campaign Member = personne ciblée et son statut dans cette initiative.\n• Campaign Influence connects campaigns with opportunities for attribution analysis.",
+              "comparisons": "• Campaign = initiative.\n• Campaign Member = targeted person and their status in this initiative.\n• Campaign Influence connects campaigns with opportunities for attribution analysis.",
               "limitations": "• A member status only has the meaning assigned by the organization.\n• Influence and attribution depend on configured models and supported features.",
               "exam": "• Distinguish campaign records from campaign members.\n• Use member statuses to track response; use campaign reporting to assess results.",
               "keyPoints": [
                 "Campaign = initiative.",
-                "Member Status = réponse ou progression.",
-                "Influence = lien étudié entre campagne et opportunité."
+                "Member Status = response or progress.",
+                "Influence = studied link between campaign and opportunity."
               ],
               "scenario": {
                 "title": "Measure webinar response",
@@ -1397,7 +1403,7 @@ window.ADMINPREP_DATA = {
               "overview": "• An Opportunity tracks a potential sale for an Account.\n• Its Stage records where the deal is in the sales process.",
               "how": "• Sales Processes define the available Opportunity stages for a process.\n• Products are added through a Price Book.\n• Contact Roles identify people involved in the deal.\n• Revenue schedules track when a product is paid for; quantity schedules track delivery installments.",
               "use": "• Track value, close date, stage, products and stakeholders for a deal.\n• Use Opportunity Products when the deal includes specific items and prices.\n• Use schedules when payments or deliveries are spread over time.",
-              "comparisons": "• Opportunity = deal potentiel.\n• Stage = étape du deal.\n• Sales Process = set of available stages.\n• Product and Price Book entries describe what is sold and at what price.\n• Quantity Schedule = delivery timing; Revenue Schedule = payment/revenue timing.",
+              "comparisons": "• Opportunity = potential deal.\n• Stage = deal step.\n• Sales Process = set of available stages.\n• Product and Price Book entries describe what is sold and at what price.\n• Quantity Schedule = delivery timing; Revenue Schedule = payment/revenue timing.",
               "limitations": "• Stages and probabilities are organization-configurable.\n• Opportunity Products require compatible Price Book entries.\n• Schedule types and availability depend on product and org settings.",
               "exam": "• Know that a qualified Lead may create an Opportunity.\n• Do not confuse Opportunity Stage with a Campaign Member Status.\n• Quantity = delivered; revenue = paid.",
               "keyPoints": [
@@ -3487,7 +3493,7 @@ window.ADMINPREP_DATA = {
           },
           "content": {
             "en": {
-              "overview": "• Mixed practice checks recall across chapters.\n• The current AdminPrep bank is not a full timed certification simulation.",
+              "overview": "• Mixed practice checks recall across chapters.\n• Timed mock series follow the exam split (60 questions, 105 minutes) but are not the official exam.",
               "how": "• Answer without notes and flag uncertainty.\n• Review explanations, group gaps, then answer a different set.",
               "use": "• Mix chapters after topic quizzes.\n• Compare your review coverage with the official exam guide.",
               "comparisons": "• Practice builds recall.\n• The official guide defines scope and weighting.",
@@ -3505,7 +3511,7 @@ window.ADMINPREP_DATA = {
               }
             },
             "fr": {
-              "overview": "• Les quiz mélangés vérifient le rappel entre chapitres.\n• La banque actuelle ne constitue pas une simulation chronométrée complète.",
+              "overview": "• Les quiz mélangés vérifient le rappel entre chapitres.\n• Les séries chronométrées suivent la répartition de l’examen (60 questions, 105 minutes) mais ne sont pas l’examen officiel.",
               "how": "• Réponds sans notes et note les doutes.\n• Lis les explications, regroupe les lacunes, puis fais une autre série.",
               "use": "• Mélange les chapitres après les quiz par notion.\n• Compare ta révision au guide officiel actuel.",
               "comparisons": "• Le quiz entraîne le rappel.\n• Le guide officiel définit périmètre et pondération.",

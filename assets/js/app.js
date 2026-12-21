@@ -652,7 +652,8 @@
   function startQuiz(mode, questions, tid = null) {
     if (!canReplaceQuiz()) return;
     clearInterval(mockTimer);
-    quiz = { mode, questions: [...questions], index: 0, answers: {}, finished: false, topicId: tid };
+    // Options are shuffled for every quiz (mock exams already did): the answer position in the data files never shows.
+    quiz = { mode, questions: questions.map(shuffleQ), index: 0, answers: {}, finished: false, topicId: tid };
     page = 'quiz';
     render();
   }
@@ -2070,6 +2071,9 @@
 - Until he asks, guide him: name the concept being tested, point to the constraint in the question that matters, ask him a question back. If he asks "explique B", explain what that feature does in Salesforce and how it relates to the scenario, without saying whether it is the correct option here.
 - Once he has answered and the app has corrected it, you may say why his answer was right or wrong.
 - Unless he asked for the answer: never write that an option is right, wrong, adapted or not, and never name the feature of the correct option as the thing to use. A hint points to the constraint in the question, not to the tool.
+- When you explain an option, describe the feature in general, then send him back to the question. Never conclude whether it can or cannot meet this scenario's need ("it will not be able to...", "this lets you meet the request").
+- "Choose 2" questions: a hint must not describe either correct option, even without naming it. Point to the two needs of the scenario in plain words.
+- The "Topic sheet", "Glossary terms" and "Checked facts" parts of the notes are checked: use them before your memory and never contradict them.
 - Never invent Salesforce features, limits, editions, licences or defaults. You cannot browse the web. If the answer is not in the context and you are not fully certain (a number, a limit, an edition or licence, a default, a recent feature), do not guess: start that part with the label "À vérifier :" when you answer in French, or "To check:" when you answer in English (one label only), give your best lead, and tell him to check help.salesforce.com.
 - Answer in the language of his message (French by default), keep Salesforce feature names in English. Be short: 3 to 8 sentences or bullets.`;
 
@@ -2104,6 +2108,7 @@
         return {
           label: `${t('chatSeesQuestion')} ${quiz.index + 1}/${quiz.questions.length}`,
           text: `Quiz in progress (${quiz.mode}), question ${quiz.index + 1} of ${quiz.questions.length}:\n${describeQuestion(q, quiz.answers[quiz.index])}`,
+          question: q,
         };
       }
       const missed = quiz.questions.map((q, i) => [q, quiz.answers[i]]).filter(([q, a]) => !answerIsCorrect(q, a));
@@ -2272,7 +2277,9 @@
       images,
       messages: chat.messages.filter(m => m.role !== 'error').slice(-8).map(({ role, content }) => ({ role, content })),
       context: screen.text,
-      sources: chatSources(`${text} ${screen.text.slice(0, 600)}`),
+      // Checked material first (topic sheet, glossary terms, facts), then the keyword extracts.
+      sources: [window.AdminPrepGrounding ? window.AdminPrepGrounding(DATA, screen.question || null, state.lang) : '',
+        chatSources(`${text} ${screen.text.slice(0, 600)}`)].filter(Boolean).join('\n\n'),
     };
     try {
       let reply;
