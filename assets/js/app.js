@@ -71,6 +71,18 @@
 
   let state = loadState();
 
+  // Optional automatic sync through a secret GitHub Gist (see "Automatic sync" below).
+  // The token and gist id live under their own key: never in the state or in backups.
+  const SYNC_KEY = 'adminprep_sync_v1';
+  let syncConf = (() => {
+    try { return JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); } catch { return null; }
+  })();
+  let syncStatus = syncConf ? 'idle' : 'off'; // off | idle | busy | ok | error
+  let syncError = '';
+  let syncTimer = null;
+  let syncRunning = false;
+  let syncAgain = false;
+
   // In-memory UI state (not persisted)
   let page = 'dashboard';
   let lessonId = state.lastLessonId;
@@ -93,12 +105,24 @@
   /** Picks the current language from a bilingual { en, fr } value. */
   const loc = value => (typeof value === 'string' ? value : (value?.[state.lang] || value?.en || value?.fr || ''));
 
+  /** Progress fields only: navigation, language and theme are not progress. */
+  const progressKey = s => JSON.stringify([s.quizAttempts, s.wrongQuestionIds, s.flaggedQuestionIds, s.revisionItems, s.topicStatus, s.resetAt]);
+  let lastProgressKey = progressKey(state);
+
   function save() {
+    // updatedAt tells the sync which device changed its progress last.
+    const key = progressKey(state);
+    const progressChanged = key !== lastProgressKey;
+    if (progressChanged) {
+      state.updatedAt = new Date().toISOString();
+      lastProgressKey = key;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       toast(t('saveFailed'));
     }
+    if (progressChanged) scheduleSync();
   }
 
   // ---------------------------------------------------------------------------
@@ -1836,7 +1860,13 @@
     const union = key => [...new Set([...(local[key] || []), ...(incoming[key] || [])])];
     merged.wrongQuestionIds = union('wrongQuestionIds');
     merged.flaggedQuestionIds = union('flaggedQuestionIds');
-    merged.revisionItems = union('revisionItems');
+    // Revision items can be objects: compare them by reference key, not by identity.
+    const revisionKey = x => (isQuestionRef(x) ? x : revisionRefKey(x));
+    const revision = new Map();
+    [...(local.revisionItems || []), ...(incoming.revisionItems || [])].forEach(x => {
+      if (x && !revision.has(revisionKey(x))) revision.set(revisionKey(x), x);
+    });
+    merged.revisionItems = [...revision.values()];
     merged.topicStatus = { ...(local.topicStatus || {}), ...(incoming.topicStatus || {}) };
     return merged;
   }
@@ -1858,6 +1888,169 @@
     reader.readAsText(file);
   }
 
+  // ---------------------------------------------------------------------------
+  // Automatic sync (secret GitHub Gist)
+  // ---------------------------------------------------------------------------
+  // Each device pulls the gist, merges it with its own progress and pushes the result:
+  // on start, when the app comes back to the foreground, and a few seconds after a save.
+  // Merge rules (syncMerge): quiz attempts add up from every device; wrong, flagged and
+  // revision lists and topic status come from the device that changed last, so a question
+  // fixed on one device does not come back from another. Language and theme stay local.
+  // The first sync of a device is a union instead (like an import), so joining loses nothing.
+
+  const SYNC_FILE = 'adminprep-state.json';
+  const SYNC_DESCRIPTION = 'AdminPrep sync (progress, do not edit)';
+  const GITHUB_API = 'https://api.github.com';
+  const SYNC_DELAY_MS = 4000;
+
+  function saveSyncConf() {
+    if (syncConf) localStorage.setItem(SYNC_KEY, JSON.stringify(syncConf));
+    else localStorage.removeItem(SYNC_KEY);
+  }
+
+  async function github(path, options = {}) {
+    const headers = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${syncConf.token}` };
+    if (options.body) headers['Content-Type'] = 'application/json';
+    const response = await fetch(GITHUB_API + path, { ...options, headers, cache: 'no-store' });
+    if (response.status === 401 || response.status === 403) throw Error('token');
+    if (!response.ok) throw Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  /** Finds the sync gist of this GitHub account, or creates it with the current progress. */
+  async function findOrCreateGist() {
+    for (let pageNo = 1; pageNo <= 10; pageNo++) {
+      const gists = await github(`/gists?per_page=100&page=${pageNo}`);
+      const found = gists.find(g => g.files?.[SYNC_FILE]);
+      if (found) return found.id;
+      if (gists.length < 100) break;
+    }
+    const created = await github('/gists', {
+      method: 'POST',
+      body: JSON.stringify({ description: SYNC_DESCRIPTION, public: false, files: { [SYNC_FILE]: { content: JSON.stringify(state) } } }),
+    });
+    return created.id;
+  }
+
+  async function readGist() {
+    const gist = await github(`/gists/${syncConf.gistId}`);
+    const file = gist.files?.[SYNC_FILE];
+    if (!file) return null;
+    // Large files are truncated in the API answer: the full text is at raw_url.
+    const text = file.truncated ? await (await fetch(file.raw_url, { cache: 'no-store' })).text() : file.content;
+    const data = JSON.parse(text);
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+  }
+
+  function writeGist(data) {
+    return github(`/gists/${syncConf.gistId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ files: { [SYNC_FILE]: { content: JSON.stringify(data) } } }),
+    });
+  }
+
+  function syncMerge(local, remote, firstSync = false) {
+    // First sync of a device: union, like a backup import, so nothing on either side is lost.
+    if (firstSync || !local.updatedAt || !remote.updatedAt) {
+      return { ...mergeStates(local, remote), updatedAt: new Date().toISOString() };
+    }
+    const newer = String(remote.updatedAt || '') > String(local.updatedAt || '') ? remote : local;
+    const merged = { ...local, ...newer, lang: local.lang, theme: local.theme };
+    // A reset on any device wipes the attempts made before it, everywhere.
+    const resetAt = [local.resetAt, remote.resetAt].filter(Boolean).sort().pop();
+    if (resetAt) merged.resetAt = resetAt;
+    merged.quizAttempts = mergeStates(local, remote).quizAttempts
+      .filter(a => !resetAt || String(a.date) >= resetAt);
+    return merged;
+  }
+
+  function scheduleSync() {
+    if (!syncConf) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(runSync, SYNC_DELAY_MS);
+  }
+
+  async function runSync() {
+    if (!syncConf || !navigator.onLine) return;
+    clearTimeout(syncTimer);
+    if (syncRunning) { syncAgain = true; return; }
+    syncRunning = true;
+    syncStatus = 'busy';
+    refreshSyncStatus();
+    try {
+      if (!syncConf.gistId) {
+        syncConf.gistId = await findOrCreateGist();
+        saveSyncConf();
+      }
+      const remote = await readGist();
+      const merged = remote ? migrateState(syncMerge(state, migrateState(remote), !syncConf.lastSync)) : state;
+      if (JSON.stringify(merged) !== JSON.stringify(state)) {
+        state = merged;
+        lastProgressKey = progressKey(state);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); // not save(): keeps updatedAt
+        if (page !== 'quiz') render(); // never redraw a quiz in progress
+      }
+      if (!remote || JSON.stringify(merged) !== JSON.stringify(remote)) await writeGist(merged);
+      syncConf.lastSync = new Date().toISOString();
+      saveSyncConf();
+      syncStatus = 'ok';
+      syncError = '';
+    } catch (error) {
+      syncStatus = 'error';
+      syncError = error?.message || '';
+    } finally {
+      syncRunning = false;
+      refreshSyncStatus();
+      if (syncAgain) { syncAgain = false; scheduleSync(); }
+    }
+  }
+
+  async function connectSync() {
+    const token = ($('#syncToken')?.value || '').trim();
+    if (!token) return;
+    syncConf = { token };
+    await runSync();
+    if (syncStatus === 'error' && syncError === 'token') {
+      syncConf = null;
+      syncStatus = 'off';
+      toast(t('syncTokenInvalid'));
+    } else {
+      saveSyncConf();
+      toast(t(syncStatus === 'ok' ? 'syncConnected' : 'syncFailed'));
+    }
+    render();
+  }
+
+  function syncStatusText() {
+    if (syncStatus === 'busy') return t('syncBusy');
+    if (syncStatus === 'error') return syncError === 'token' ? t('syncTokenInvalid') : `${t('syncFailed')} (${syncError})`;
+    if (syncConf?.lastSync) return `${t('syncLast')} ${new Date(syncConf.lastSync).toLocaleString(state.lang === 'fr' ? 'fr-FR' : 'en-US')}`;
+    return t('syncWaiting');
+  }
+
+  /** Updates the status line of the settings card without redrawing the page. */
+  function refreshSyncStatus() {
+    const line = $('#syncStatus');
+    if (line) line.textContent = syncStatusText();
+  }
+
+  function renderSyncCard() {
+    if (!syncConf) {
+      return `<section class="settings-card">
+          <h3>${t('syncTitle')}</h3>
+          <p>${t('syncHint')}</p>
+          <div class="setting-row"><input class="setting-select" id="syncToken" type="password" autocomplete="off" spellcheck="false" placeholder="${safe(t('syncTokenLabel'))}" aria-label="${safe(t('syncTokenLabel'))}"></div>
+          <div class="backup-actions"><button class="btn" data-action="sync-connect">${t('syncConnect')}</button></div>
+        </section>`;
+    }
+    return `<section class="settings-card">
+          <h3>${t('syncTitle')}</h3>
+          <p>${t('syncOn')}</p>
+          <p id="syncStatus" role="status">${safe(syncStatusText())}</p>
+          <div class="backup-actions"><button class="btn" data-action="sync-now">${t('syncNow')}</button><button class="btn" data-action="sync-disconnect">${t('syncDisconnect')}</button></div>
+        </section>`;
+  }
+
   function renderSettings() {
     const option = (value, label, current) => `<option value="${value}" ${current === value ? 'selected' : ''}>${label}</option>`;
     return `${heading(t('settingsEyebrow'), t('settings'))}
@@ -1873,6 +2066,7 @@
           <p>${t('backupSyncHint')}</p>
           <div class="backup-actions"><button class="btn" data-action="export">${t('export')}</button><button class="btn" data-action="import">${t('import')}</button><button class="btn" data-action="reset">${t('reset')}</button></div>
         </section>
+        ${renderSyncCard()}
       </div>`;
   }
 
@@ -2014,9 +2208,19 @@
 
     export: exportBackup,
     import: () => $('#importFile').click(),
+    'sync-connect': connectSync,
+    'sync-now': () => runSync(),
+    'sync-disconnect': () => {
+      if (!confirm(t('syncDisconnectConfirm'))) return;
+      syncConf = null;
+      syncStatus = 'off';
+      saveSyncConf();
+      render();
+    },
     reset: () => {
       if (confirm(t('resetConfirm'))) {
-        state = { ...defaults };
+        // resetAt: the sync then drops older attempts on the other devices too.
+        state = { ...defaults, resetAt: new Date().toISOString() };
         save();
         render();
       }
@@ -2197,11 +2401,19 @@
   }
 
   // Last save of the quiz in progress (and of the mock clock) when the tab is hidden or closed.
+  // Sync: pull again when the app comes back to the foreground, push pending changes when it leaves.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') saveQuizProgress();
+    if (document.visibilityState === 'hidden') {
+      saveQuizProgress();
+      if (syncTimer) runSync();
+    } else {
+      runSync();
+    }
   });
+  window.addEventListener('online', () => runSync());
   window.addEventListener('pagehide', saveQuizProgress);
 
   const START_PAGES = ['dashboard', 'practice', 'knowledge', 'revision', 'progress', 'settings'];
   setPage(START_PAGES.includes(state.lastPage) ? state.lastPage : 'dashboard');
+  runSync();
 })();

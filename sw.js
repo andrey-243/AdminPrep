@@ -2,7 +2,7 @@
 // Strategy: network first, cache as fallback. Online, you always get the latest
 // version; offline, the last cached copy is served. Bump CACHE when the file list changes.
 
-const CACHE = 'adminprep-v2';
+const CACHE = 'adminprep-v3';
 const FILES = [
   './',
   './index.html',
@@ -33,7 +33,8 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
+  // Only the app's own files. Sync calls to GitHub (with the token) are never cached.
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then(response => {
