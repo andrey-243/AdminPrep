@@ -2051,6 +2051,305 @@
         </section>`;
   }
 
+  // ---------------------------------------------------------------------------
+  // AI coach (chat panel)
+  // ---------------------------------------------------------------------------
+  // Sees what is on screen (current question with its answer and explanations, or the open topic sheet)
+  // and the closest extracts of the AdminPrep data. Local first: on the PC, the adminprep-coach service
+  // (gemma + web check, http://127.0.0.1:8004). Elsewhere (phone, PC off): Gemini called from the page
+  // with the user's own key (stored on the device only). No web check there: Google Search grounding
+  // has no free quota (429 on every key, 2026-12-21), so Gemini must flag what it is not sure of.
+
+  const COACH_URL = 'http://127.0.0.1:8004';
+  const GEMINI_KEY_STORE = 'adminprep_gemini_key_v1';
+  const GEMINI_MODEL = 'gemini-flash-lite-latest';
+  const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const GEMINI_SYSTEM = `You are Andrey's Salesforce Platform Administrator certification coach, inside his study app AdminPrep.
+- The "On screen" block is what he is looking at (question, options, correct answer, explanations). The "AdminPrep notes" block holds extracts from the app, checked against official Salesforce documentation: trust them first.
+- He may ask for the correct answer at any time: give it.
+- Never invent Salesforce features, limits, editions, licences or defaults. You cannot browse the web. If the answer is not in the context and you are not fully certain (a number, a limit, an edition or licence, a default, a recent feature), do not guess: start that part with the label "À vérifier :" when you answer in French, or "To check:" when you answer in English (one label only), give your best lead, and tell him to check help.salesforce.com.
+- Answer in the language of his message (French by default), keep Salesforce feature names in English. Be short: 3 to 8 sentences or bullets.`;
+
+  const chat = { messages: [], busy: false, provider: '', index: null, lang: '' };
+
+  const ICON_CHAT = `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`;
+  const ICON_CLOSE = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+  const ICON_SEND = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`;
+
+  // --- What is on screen -----------------------------------------------------
+
+  const letterList = value => selectedList(value).map(i => LETTERS[i]).join(', ');
+
+  function describeQuestion(q, picked) {
+    const lines = [loc(q.question)];
+    q.options.forEach((o, i) => lines.push(`${LETTERS[i]}) ${loc(o)}`));
+    lines.push(`Correct answer: ${letterList(q.answer)}`);
+    if (picked !== undefined) lines.push(`Andrey's answer: ${letterList(picked) || 'none'}`);
+    if (q.explanation) lines.push(`Explanation: ${loc(q.explanation)}`);
+    const why = q.distractorExplanations?.[state.lang] || q.distractorExplanations?.en || [];
+    why.forEach((text, i) => { if (text) lines.push(`Why ${LETTERS[i]} is wrong: ${text}`); });
+    return lines.join('\n');
+  }
+
+  /** Short label of what the coach sees, and the full text sent to it. */
+  function chatScreen() {
+    if (page === 'quiz' && quiz) {
+      if (!quiz.finished) {
+        const q = quiz.questions[quiz.index];
+        return {
+          label: `${t('chatSeesQuestion')} ${quiz.index + 1}/${quiz.questions.length}`,
+          text: `Quiz in progress (${quiz.mode}), question ${quiz.index + 1} of ${quiz.questions.length}:\n${describeQuestion(q, quiz.answers[quiz.index])}`,
+        };
+      }
+      const missed = quiz.questions.map((q, i) => [q, quiz.answers[i]]).filter(([q, a]) => !answerIsCorrect(q, a));
+      return {
+        label: `${t('chatSeesResults')} (${missed.length})`,
+        text: `Finished quiz results. Missed questions:\n\n${missed.slice(0, 8).map(([q, a], i) => `${i + 1}. ${describeQuestion(q, a)}`).join('\n\n')}`,
+      };
+    }
+    if (page === 'lesson') {
+      const topic = getTopic();
+      if (topic) {
+        const content = topic.content?.[state.lang] || topic.content?.en || {};
+        const body = Object.entries(content).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(' ') : value}`).join('\n');
+        return { label: `${t('chatSeesTopic')} ${topic.title}`, text: `Topic sheet "${topic.title}":\n${body}`.slice(0, 4000) };
+      }
+    }
+    return { label: t('chatSeesNothing'), text: '' };
+  }
+
+  // --- Search in the AdminPrep data ------------------------------------------
+
+  const STOP_WORDS = new Set('the and for are but not you your with that this what which when how why can does est les des une que qui quoi pour pas sur dans par avec son ses aux mais plus est-ce comment pourquoi quel quelle quels quelles admin salesforce'.split(' '));
+  const tokens = text => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/).filter(w => w.length > 2 && !STOP_WORDS.has(w));
+
+  /** Builds the search index once: glossary, comparisons, topic sheets and every question. */
+  function chatIndex() {
+    if (chat.index) return chat.index;
+    const docs = [];
+    const add = (search, show) => docs.push({ words: new Set(tokens(search)), show });
+    (DATA.glossary || []).forEach(g => add(`${g.term} ${g.full || ''} ${(g.aliases || []).join(' ')} ${g.en} ${g.fr}`,
+      () => `Glossary: ${g.term}${g.full ? ` (${g.full})` : ''}: ${g[state.lang] || g.en}`));
+    (DATA.comparisons || []).forEach(c => add(`${c.title} ${JSON.stringify(c.rows?.en || [])}`,
+      () => `Comparison "${c.title}": ${(c.columns?.en || []).join(' | ')}\n${(c.rows?.[state.lang] || c.rows?.en || []).map(r => r.join(' | ')).join('\n')}`));
+    lessons.forEach(l => (l.topics || []).forEach(tp => add(`${tp.title} ${JSON.stringify(tp.content || {})}`,
+      () => `Topic "${tp.title}": ${Object.values(tp.content?.[state.lang] || tp.content?.en || {}).flat().join(' ')}`)));
+    [DATA.questions, DATA.mockQuestions, DATA.hardMockQuestions, DATA.toolDrill].forEach(list => (list || []).forEach(q => add(
+      `${q.question?.en} ${q.question?.fr} ${JSON.stringify(q.explanation || '')}`,
+      () => `Practice question: ${loc(q.question)}\nCorrect: ${selectedList(q.answer).map(i => loc(q.options[i])).join(' + ')}\nWhy: ${loc(q.explanation)}`)));
+    const df = new Map();
+    docs.forEach(d => d.words.forEach(w => df.set(w, (df.get(w) || 0) + 1)));
+    chat.index = { docs, df };
+    return chat.index;
+  }
+
+  function chatSources(query, max = 5, maxChars = 4000) {
+    const { docs, df } = chatIndex();
+    const words = [...new Set(tokens(query))];
+    if (!words.length) return '';
+    const scored = docs.map(d => ({ d, score: words.reduce((s, w) => s + (d.words.has(w) ? Math.log(docs.length / df.get(w)) : 0), 0) }))
+      .filter(x => x.score > 2).sort((a, b) => b.score - a.score).slice(0, max);
+    let out = '';
+    for (const { d } of scored) {
+      const text = d.show().slice(0, 900);
+      if (out.length + text.length > maxChars) break;
+      out += `${text}\n\n`;
+    }
+    return out.trim();
+  }
+
+  // --- Calling the models ----------------------------------------------------
+
+  async function localCoachUp() {
+    if (IS_MOBILE) return false; // 127.0.0.1 is the phone itself
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      const res = await fetch(`${COACH_URL}/health`, { signal: controller.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function askLocal(payload) {
+    const res = await fetch(`${COACH_URL}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Error(data.error || `HTTP ${res.status}`);
+    const model = data.model === 'local-salesforce' ? 'gemma' : data.model;
+    return { text: data.answer, links: (data.web || []).map(url => ({ url, title: url })), meta: `${model} | ${data.seconds} s` };
+  }
+
+  async function askGemini(payload) {
+    const key = localStorage.getItem(GEMINI_KEY_STORE);
+    const system = `${GEMINI_SYSTEM}\n\n--- On screen ---\n${payload.context || '(nothing specific)'}\n\n--- AdminPrep notes ---\n${payload.sources || '(none found)'}`;
+    const contents = payload.messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+    const started = Date.now();
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ system_instruction: { parts: [{ text: system }] }, contents }),
+    });
+    if (!res.ok) throw Error(`Gemini HTTP ${res.status}`);
+    const data = await res.json();
+    const candidate = data.candidates?.[0];
+    const text = (candidate?.content?.parts || []).map(p => p.text || '').join('').trim();
+    if (!text) throw Error('Gemini: empty answer');
+    return { text, links: [], meta: `Gemini | ${Math.round((Date.now() - started) / 100) / 10} s | ${t('chatNotWebChecked')}` };
+  }
+
+  async function sendChat(question) {
+    const text = String(question || '').trim();
+    if (!text || chat.busy) return;
+    chat.messages.push({ role: 'user', content: text });
+    chat.busy = true;
+    renderChatMessages();
+    const screen = chatScreen();
+    const payload = {
+      lang: state.lang,
+      messages: chat.messages.filter(m => m.role !== 'error').slice(-8).map(({ role, content }) => ({ role, content })),
+      context: screen.text,
+      sources: chatSources(`${text} ${screen.text.slice(0, 600)}`),
+    };
+    try {
+      let reply;
+      if (await localCoachUp()) {
+        chat.provider = 'local';
+        renderChatMessages();
+        reply = await askLocal(payload);
+      } else if (localStorage.getItem(GEMINI_KEY_STORE)) {
+        chat.provider = 'gemini';
+        renderChatMessages();
+        reply = await askGemini(payload);
+      } else {
+        chat.provider = '';
+        throw Error(t('chatNone'));
+      }
+      chat.messages.push({ role: 'assistant', content: reply.text, links: reply.links, meta: reply.meta });
+    } catch (error) {
+      chat.messages.push({ role: 'error', content: `${t('chatError')} ${error?.message || ''}` });
+    } finally {
+      chat.busy = false;
+      renderChatMessages();
+    }
+  }
+
+  // --- Panel -----------------------------------------------------------------
+
+  /** Small Markdown subset (bold, code, bullets, links, [n] citations) on escaped text. */
+  function chatMarkdown(text, links = []) {
+    const inline = line => line
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+      .replace(/\[(\d+)\]/g, (m, n) => (links[n - 1] ? `<a href="${safe(links[n - 1].url)}" target="_blank" rel="noopener">[${n}]</a>` : m));
+    let html = '';
+    let inList = false;
+    safe(text).split('\n').forEach(raw => {
+      const bullet = raw.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
+      if (bullet) {
+        if (!inList) { html += '<ul>'; inList = true; }
+        html += `<li>${inline(bullet[1])}</li>`;
+        return;
+      }
+      if (inList) { html += '</ul>'; inList = false; }
+      if (raw.trim()) html += `<p>${inline(raw)}</p>`;
+    });
+    return html + (inList ? '</ul>' : '');
+  }
+
+  function renderChatMessages() {
+    const box = $('#chatMessages');
+    if (!box) return;
+    const providerName = chat.provider === 'gemini' ? 'Gemini' : 'gemma';
+    const items = chat.messages.map(m => {
+      if (m.role === 'user') return `<div class="chat-msg chat-user">${safe(m.content)}</div>`;
+      if (m.role === 'error') return `<div class="chat-msg chat-error">${safe(m.content)}</div>`;
+      const links = m.links?.length
+        ? `<ol class="chat-links">${m.links.map(l => `<li><a href="${safe(l.url)}" target="_blank" rel="noopener">${safe(l.title)}</a></li>`).join('')}</ol>` : '';
+      const web = m.links?.length ? ` | ${t('chatWebChecked')}` : '';
+      return `<div class="chat-msg chat-bot">${chatMarkdown(m.content, m.links)}${links}<small>${safe(m.meta || '')}${web}</small></div>`;
+    }).join('');
+    const empty = !chat.messages.length
+      ? `<div class="chat-empty"><p>${t('chatIntro')}</p>${['chatSuggest1', 'chatSuggest2', 'chatSuggest3'].map(k => `<button class="btn btn-sm" data-action="chat-suggest" data-text="${safe(t(k))}">${t(k)}</button>`).join('')}</div>` : '';
+    const busy = chat.busy ? `<div class="chat-msg chat-bot chat-busy">${t('chatThinking')}${chat.provider ? ` (${providerName})` : ''}</div>` : '';
+    box.innerHTML = empty + items + busy;
+    box.scrollTop = box.scrollHeight;
+    const send = $('#chatSend');
+    if (send) send.disabled = chat.busy;
+  }
+
+  /** Keeps the "Sees: ..." line in step with the page (called after every render). */
+  function updateChatScreenLine() {
+    const line = $('#chatScreen');
+    if (line) line.textContent = `${t('chatSees')} ${chatScreen().label}`;
+  }
+
+  function renderChatShell() {
+    let fab = $('#chatFab');
+    if (!fab) {
+      fab = document.createElement('button');
+      fab.id = 'chatFab';
+      fab.className = 'chat-fab';
+      fab.dataset.action = 'chat-toggle';
+      document.body.append(fab);
+      const panel = document.createElement('aside');
+      panel.id = 'chatPanel';
+      panel.className = 'chat-panel hidden';
+      document.body.append(panel);
+    }
+    fab.innerHTML = ICON_CHAT;
+    fab.setAttribute('aria-label', t('chatOpen'));
+    fab.title = t('chatOpen');
+    const panel = $('#chatPanel');
+    panel.setAttribute('aria-label', t('chatTitle'));
+    panel.innerHTML = `
+      <header class="chat-head">
+        <div><strong>${t('chatTitle')}</strong><small id="chatScreen"></small></div>
+        <button class="chat-icon-btn" data-action="chat-clear" title="${safe(t('chatClear'))}">${safe(t('chatClear'))}</button>
+        <button class="chat-icon-btn" data-action="chat-toggle" aria-label="${safe(t('chatClose'))}">${ICON_CLOSE}</button>
+      </header>
+      <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+      <form class="chat-form" id="chatForm">
+        <textarea id="chatInput" rows="2" placeholder="${safe(t('chatPlaceholder'))}" aria-label="${safe(t('chatPlaceholder'))}"></textarea>
+        <button class="btn btn-primary" id="chatSend" type="submit" aria-label="${safe(t('chatSend'))}">${ICON_SEND}</button>
+      </form>`;
+    renderChatMessages();
+    updateChatScreenLine();
+  }
+
+  function toggleChat() {
+    const panel = $('#chatPanel');
+    panel.classList.toggle('hidden');
+    if (!panel.classList.contains('hidden')) {
+      updateChatScreenLine();
+      $('#chatInput')?.focus();
+    }
+  }
+
+  function renderAiCard() {
+    const hasKey = !!localStorage.getItem(GEMINI_KEY_STORE);
+    return `<section class="settings-card">
+          <h3>${t('aiTitle')}</h3>
+          <p>${t('aiHint')}</p>
+          <p id="aiLocalStatus">${t('aiLocalChecking')}</p>
+          ${hasKey
+    ? `<p>${t('aiGeminiSet')}</p><div class="backup-actions"><button class="btn" data-action="ai-key-clear">${t('aiGeminiClear')}</button></div>`
+    : `<div class="setting-row"><input class="setting-select" id="aiGeminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${safe(t('aiGeminiLabel'))}" aria-label="${safe(t('aiGeminiLabel'))}"></div>
+          <div class="backup-actions"><button class="btn" data-action="ai-key-save">${t('aiGeminiSave')}</button></div>`}
+        </section>`;
+  }
+
+  /** Fills the local-coach status line of the settings card. */
+  async function refreshAiStatus() {
+    const line = $('#aiLocalStatus');
+    if (!line) return;
+    const up = await localCoachUp();
+    if ($('#aiLocalStatus')) $('#aiLocalStatus').textContent = t(up ? 'aiLocalOn' : 'aiLocalOff');
+  }
+
   function renderSettings() {
     const option = (value, label, current) => `<option value="${value}" ${current === value ? 'selected' : ''}>${label}</option>`;
     return `${heading(t('settingsEyebrow'), t('settings'))}
@@ -2067,6 +2366,7 @@
           <div class="backup-actions"><button class="btn" data-action="export">${t('export')}</button><button class="btn" data-action="import">${t('import')}</button><button class="btn" data-action="reset">${t('reset')}</button></div>
         </section>
         ${renderSyncCard()}
+        ${renderAiCard()}
       </div>`;
   }
 
@@ -2208,6 +2508,23 @@
 
     export: exportBackup,
     import: () => $('#importFile').click(),
+    'chat-toggle': toggleChat,
+    'chat-suggest': el => sendChat(el.dataset.text),
+    'chat-clear': () => {
+      chat.messages = [];
+      renderChatMessages();
+    },
+    'ai-key-save': () => {
+      const key = ($('#aiGeminiKey')?.value || '').trim();
+      if (!key) return;
+      localStorage.setItem(GEMINI_KEY_STORE, key);
+      toast(t('aiGeminiSaved'));
+      render();
+    },
+    'ai-key-clear': () => {
+      localStorage.removeItem(GEMINI_KEY_STORE);
+      render();
+    },
     'sync-connect': connectSync,
     'sync-now': () => runSync(),
     'sync-disconnect': () => {
@@ -2332,7 +2649,21 @@
   });
   window.addEventListener('scroll', hideTermTip, true);
 
+  // Chat: Enter sends, Shift+Enter adds a line.
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'chatForm') return;
+    e.preventDefault();
+    const input = $('#chatInput');
+    sendChat(input.value);
+    input.value = '';
+  });
+
   document.addEventListener('keydown', e => {
+    if (e.target.id === 'chatInput' && e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      $('#chatForm').requestSubmit();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       $('#globalSearch').focus();
@@ -2380,6 +2711,10 @@
     if (search) search.placeholder = t('search');
     const footer = $('[data-i18n="footerLocal"]');
     if (footer) footer.textContent = t('local');
+    if (chat.lang !== state.lang) {
+      chat.lang = state.lang;
+      renderChatShell();
+    }
   }
 
   function render() {
@@ -2393,6 +2728,8 @@
       count.textContent = (state.revisionItems || []).length;
       count.classList.toggle('hidden', !state.revisionItems?.length);
     }
+    updateChatScreenLine();
+    if (page === 'settings') refreshAiStatus();
   }
 
   // Installed app (PWA): offline cache. Skipped when the app is opened as a local file.

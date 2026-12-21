@@ -1273,7 +1273,7 @@ a {
 .toast-region {
   position: fixed;
   right: 22px;
-  bottom: 22px;
+  bottom: 86px;
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -2929,4 +2929,187 @@ body[data-theme="dark"] .starter-callout {
 .resume-actions {
   display: flex;
   gap: 8px;
+}
+
+/* ---------------------------------------------------------------------------
+   AI coach: floating button and chat panel (V1.14.0)
+   --------------------------------------------------------------------------- */
+.chat-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 90;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(21, 35, 68, 0.25);
+}
+.chat-fab:hover {
+  background: var(--primary-dark);
+}
+.chat-fab:focus-visible,
+.chat-icon-btn:focus-visible {
+  outline: 3px solid var(--primary-2);
+  outline-offset: 2px;
+}
+.chat-panel {
+  position: fixed;
+  right: 22px;
+  bottom: 86px;
+  z-index: 95;
+  width: min(400px, calc(100vw - 24px));
+  height: min(600px, calc(100vh - 120px));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 50px rgba(21, 35, 68, 0.22);
+  overflow: hidden;
+}
+.chat-panel.hidden {
+  display: none;
+}
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.chat-head > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.chat-head small {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-icon-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+}
+.chat-icon-btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.chat-msg {
+  max-width: 92%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.chat-msg p {
+  margin: 0 0 6px;
+}
+.chat-msg p:last-of-type {
+  margin-bottom: 0;
+}
+.chat-msg ul,
+.chat-msg ol {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+}
+.chat-msg small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.chat-user {
+  align-self: flex-end;
+  background: var(--primary);
+  color: #fff;
+  white-space: pre-wrap;
+}
+.chat-bot {
+  align-self: flex-start;
+  background: var(--surface-3);
+}
+.chat-bot a {
+  color: var(--primary);
+}
+.chat-links {
+  font-size: 11px;
+}
+.chat-error {
+  align-self: flex-start;
+  background: var(--red-bg);
+  color: var(--red);
+}
+.chat-busy {
+  color: var(--muted);
+  font-style: italic;
+}
+.chat-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--muted);
+}
+.chat-empty p {
+  margin: 0 0 4px;
+}
+.chat-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.chat-form textarea {
+  flex: 1;
+  resize: none;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.chat-form .btn {
+  align-self: stretch;
+}
+@media (max-width: 700px) {
+  .chat-fab {
+    right: 14px;
+    bottom: 14px;
+  }
+  .chat-panel {
+    right: 8px;
+    left: 8px;
+    bottom: 76px;
+    width: auto;
+    height: calc(100vh - 100px);
+  }
 }
