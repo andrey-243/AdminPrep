@@ -2118,7 +2118,54 @@
         return { label: `${t('chatSeesTopic')} ${topic.title}`, text: `Topic sheet "${topic.title}":\n${body}`.slice(0, 4000) };
       }
     }
-    return { label: t('chatSeesNothing'), text: '' };
+    if (page === 'progress') return { label: t('progress'), text: studyProfile() };
+    if (page === 'revision') {
+      const items = (state.revisionItems || []).map(x => {
+        if (isQuestionRef(x)) {
+          const q = allQuestionBank().find(b => `question:${b.id}` === x);
+          return q ? `Saved question: ${loc(q.question)}\nCorrect: ${selectedList(q.answer).map(i => loc(q.options[i])).join(' + ')}` : '';
+        }
+        const ref = parseRevisionRef(x);
+        const topic = getTopic(ref.lessonId, ref.topicId);
+        return topic ? `Saved sheet section: ${topic.title} (${ref.section})` : '';
+      }).filter(Boolean);
+      const flagged = flaggedQuestions().map(q => `Flagged "to review": ${loc(q.question)}`);
+      return { label: t('revision'), text: [`Andrey's revision sheet (${items.length} items) and flagged questions:`, ...items, ...flagged].join('\n').slice(0, 6000) };
+    }
+    if (page === 'knowledge') {
+      const domain = domains.find(d => d.id === knowledgeDomain);
+      const name = domain ? loc(domain.name) : t('examMethod');
+      const comps = DATA.comparisons.filter(c => itemDomain(c) === knowledgeDomain).map(c => `Comparison: ${loc(c.title)}`);
+      const terms = DATA.glossary.filter(g => itemDomain(g) === knowledgeDomain).map(g => g.term);
+      const search = glossaryQuery.trim() ? `Search typed: "${glossaryQuery.trim()}"\n` : '';
+      return { label: `${t('knowledge')} | ${name}`, text: `${search}Knowledge base, domain "${name}":\n${comps.join('\n')}\nGlossary terms: ${terms.join(', ')}`.slice(0, 5000) };
+    }
+    return { label: t('chatSeesNothing'), text: studyProfile() };
+  }
+
+  /** Where Andrey stands: projection, weakest domains, most-missed Hard questions (sent on pages without a question). */
+  function studyProfile() {
+    const lines = [];
+    const p = examProjection();
+    if (p) {
+      lines.push(`Exam projection: ${p.projected}% (range ${p.low}-${p.high}%, pass mark ${PASS_MARK}%). Hard questions seen: ${p.hardSeen}.`);
+      lines.push('Domains, weakest first (accuracy, exam weight):');
+      [...p.domains].sort((a, b) => a.accuracy - b.accuracy)
+        .forEach(d => lines.push(`- ${loc(d.name)}: ${Math.round(d.accuracy * 100)}% (weight ${d.weight}%)`));
+    }
+    const hardIds = hardQuestionIds();
+    const byQ = new Map(allQuestionBank().map(q => [q.id, q]));
+    const missed = [...hardMissRows(getMockHistory(), hardIds).values()].sort((a, b) => b.count - a.count).slice(0, 8);
+    if (missed.length) {
+      lines.push('Most-missed Hard questions:');
+      missed.forEach(({ item, count }) => {
+        const q = byQ.get(item.id);
+        if (q) lines.push(`- missed ${count}x | topic ${getTopic(q.lessonId, q.topicId)?.title || q.topicId} | ${loc(q.question)} | correct: ${selectedList(q.answer).map(i => loc(q.options[i])).join(' + ')}`);
+      });
+    }
+    const wrong = (state.wrongQuestionIds || []).length;
+    if (wrong) lines.push(`Questions currently in the "missed" list: ${wrong}. Revision sheet items: ${(state.revisionItems || []).length}. Flagged: ${(state.flaggedQuestionIds || []).length}.`);
+    return lines.join('\n').slice(0, 6000);
   }
 
   // --- Search in the AdminPrep data ------------------------------------------
