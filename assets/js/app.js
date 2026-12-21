@@ -2073,10 +2073,12 @@
 - Never invent Salesforce features, limits, editions, licences or defaults. You cannot browse the web. If the answer is not in the context and you are not fully certain (a number, a limit, an edition or licence, a default, a recent feature), do not guess: start that part with the label "À vérifier :" when you answer in French, or "To check:" when you answer in English (one label only), give your best lead, and tell him to check help.salesforce.com.
 - Answer in the language of his message (French by default), keep Salesforce feature names in English. Be short: 3 to 8 sentences or bullets.`;
 
-  const chat = { messages: [], busy: false, provider: '', index: null, lang: '' };
+  const chat = { messages: [], busy: false, provider: '', index: null, lang: '', pending: [] }; // pending: screenshots to send
 
   const ICON_CHAT = `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`;
   const ICON_CLOSE = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+  const ICON_CLIP = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
+  const ICON_THUMB_DOWN = `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>`;
   const ICON_SEND = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`;
 
   // --- What is on screen -----------------------------------------------------
@@ -2229,13 +2231,17 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Error(data.error || `HTTP ${res.status}`);
     const model = data.model === 'local-salesforce' ? 'gemma' : data.model;
-    return { text: data.answer, links: (data.web || []).map(url => ({ url, title: url })), meta: `${model} | ${data.seconds} s` };
+    return { id: data.id, text: data.answer, links: (data.web || []).map(url => ({ url, title: url })), meta: `${model} | ${data.seconds} s` };
   }
 
   async function askGemini(payload) {
     const key = localStorage.getItem(GEMINI_KEY_STORE);
     const system = `${GEMINI_SYSTEM}\n\n--- On screen ---\n${payload.context || '(nothing specific)'}\n\n--- AdminPrep notes ---\n${payload.sources || '(none found)'}`;
     const contents = payload.messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+    (payload.images || []).forEach(url => {
+      const [head, data] = url.split(',');
+      contents.at(-1).parts.push({ inline_data: { mime_type: head.slice(5, head.indexOf(';')), data } });
+    });
     const started = Date.now();
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
       method: 'POST',
@@ -2251,14 +2257,19 @@
   }
 
   async function sendChat(question) {
-    const text = String(question || '').trim();
+    const images = chat.pending;
+    const text = String(question || '').trim() || (images.length ? t('chatImageOnly') : '');
     if (!text || chat.busy) return;
-    chat.messages.push({ role: 'user', content: text });
+    chat.pending = [];
+    renderChatPending();
+    chat.messages.push({ role: 'user', content: text, images });
     chat.busy = true;
     renderChatMessages();
     const screen = chatScreen();
     const payload = {
       lang: state.lang,
+      screen: screen.label,
+      images,
       messages: chat.messages.filter(m => m.role !== 'error').slice(-8).map(({ role, content }) => ({ role, content })),
       context: screen.text,
       sources: chatSources(`${text} ${screen.text.slice(0, 600)}`),
@@ -2277,7 +2288,7 @@
         chat.provider = '';
         throw Error(t('chatNone'));
       }
-      chat.messages.push({ role: 'assistant', content: reply.text, links: reply.links, meta: reply.meta });
+      chat.messages.push({ role: 'assistant', id: reply.id, content: reply.text, links: reply.links, meta: reply.meta });
     } catch (error) {
       chat.messages.push({ role: 'error', content: `${t('chatError')} ${error?.message || ''}` });
     } finally {
@@ -2314,13 +2325,15 @@
     const box = $('#chatMessages');
     if (!box) return;
     const providerName = chat.provider === 'gemini' ? 'Gemini' : 'gemma';
-    const items = chat.messages.map(m => {
-      if (m.role === 'user') return `<div class="chat-msg chat-user">${safe(m.content)}</div>`;
+    const items = chat.messages.map((m, i) => {
+      if (m.role === 'user') return `<div class="chat-msg chat-user">${(m.images || []).map(u => `<img class="chat-thumb" src="${u}" alt="">`).join('')}${safe(m.content)}</div>`;
       if (m.role === 'error') return `<div class="chat-msg chat-error">${safe(m.content)}</div>`;
       const links = m.links?.length
         ? `<ol class="chat-links">${m.links.map(l => `<li><a href="${safe(l.url)}" target="_blank" rel="noopener">${safe(l.title)}</a></li>`).join('')}</ol>` : '';
       const web = m.links?.length ? ` | ${t('chatWebChecked')}` : '';
-      return `<div class="chat-msg chat-bot">${chatMarkdown(m.content, m.links)}${links}<small>${safe(m.meta || '')}${web}</small></div>`;
+      // Thumbs down: only for answers of the local coach (logged on the PC for the weekly review).
+      const flag = m.id ? (m.flagged ? ` | ${t('chatFlagged')}` : ` <button class="chat-flag" data-action="chat-flag" data-index="${i}" title="${safe(t('chatFlag'))}" aria-label="${safe(t('chatFlag'))}">${ICON_THUMB_DOWN}</button>`) : '';
+      return `<div class="chat-msg chat-bot">${chatMarkdown(m.content, m.links)}${links}<small>${safe(m.meta || '')}${web}${flag}</small></div>`;
     }).join('');
     const empty = !chat.messages.length
       ? `<div class="chat-empty"><p>${t('chatIntro')}</p>${['chatSuggest1', 'chatSuggest2', 'chatSuggest3'].map(k => `<button class="btn btn-sm" data-action="chat-suggest" data-text="${safe(t(k))}">${t(k)}</button>`).join('')}</div>` : '';
@@ -2362,12 +2375,62 @@
         <button class="chat-icon-btn" data-action="chat-toggle" aria-label="${safe(t('chatClose'))}">${ICON_CLOSE}</button>
       </header>
       <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+      <div class="chat-pending" id="chatPending"></div>
       <form class="chat-form" id="chatForm">
+        <label class="chat-icon-btn chat-attach" title="${safe(t('chatAttach'))}">${ICON_CLIP}<input type="file" id="chatFile" accept="image/*" multiple hidden></label>
         <textarea id="chatInput" rows="2" placeholder="${safe(t('chatPlaceholder'))}" aria-label="${safe(t('chatPlaceholder'))}"></textarea>
         <button class="btn btn-primary" id="chatSend" type="submit" aria-label="${safe(t('chatSend'))}">${ICON_SEND}</button>
       </form>`;
     renderChatMessages();
+    renderChatPending();
     updateChatScreenLine();
+  }
+
+  /** Screenshot shrunk to 1600 px max (JPEG): enough to read, small enough to send. */
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  async function addChatImages(files) {
+    for (const file of [...files].filter(f => f.type.startsWith('image/'))) {
+      if (chat.pending.length >= 3) { toast(t('chatImageMax')); break; }
+      try { chat.pending.push(await shrinkImage(file)); } catch { toast(t('chatImageError')); }
+    }
+    renderChatPending();
+  }
+
+  function renderChatPending() {
+    const box = $('#chatPending');
+    if (!box) return;
+    box.innerHTML = chat.pending.map((u, i) => `<span class="chat-pending-item"><img src="${u}" alt=""><button type="button" data-action="chat-unattach" data-index="${i}" aria-label="${safe(t('chatRemoveImage'))}">${ICON_CLOSE}</button></span>`).join('');
+    box.classList.toggle('hidden', !chat.pending.length);
+  }
+
+  async function flagChatAnswer(index) {
+    const m = chat.messages[index];
+    if (!m?.id || m.flagged) return;
+    try {
+      await fetch(`${COACH_URL}/feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: m.id }) });
+      m.flagged = true;
+      renderChatMessages();
+      toast(t('chatFlagThanks'));
+    } catch {
+      toast(t('chatError'));
+    }
   }
 
   function toggleChat() {
@@ -2560,6 +2623,11 @@
     import: () => $('#importFile').click(),
     'chat-toggle': toggleChat,
     'chat-suggest': el => sendChat(el.dataset.text),
+    'chat-flag': el => flagChatAnswer(Number(el.dataset.index)),
+    'chat-unattach': el => {
+      chat.pending.splice(Number(el.dataset.index), 1);
+      renderChatPending();
+    },
     'chat-clear': () => {
       chat.messages = [];
       renderChatMessages();
@@ -2698,6 +2766,20 @@
     if (e.target.matches?.('.term')) hideTermTip();
   });
   window.addEventListener('scroll', hideTermTip, true);
+
+  // Chat: screenshots pasted in the message box or picked with the paperclip.
+  document.addEventListener('paste', e => {
+    if (e.target.id !== 'chatInput') return;
+    const files = [...(e.clipboardData?.items || [])].filter(x => x.type.startsWith('image/')).map(x => x.getAsFile()).filter(Boolean);
+    if (!files.length) return;
+    e.preventDefault();
+    addChatImages(files);
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'chatFile') return;
+    addChatImages(e.target.files);
+    e.target.value = '';
+  });
 
   // Chat: Enter sends, Shift+Enter adds a line.
   document.addEventListener('submit', e => {

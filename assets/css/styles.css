@@ -3113,3 +3113,64 @@ body[data-theme="dark"] .starter-callout {
     height: calc(100vh - 100px);
   }
 }
+
+/* Coach: screenshots and thumbs down (V1.15.0) */
+.chat-attach {
+  align-self: center;
+  cursor: pointer;
+}
+.chat-pending {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px 0;
+  border-top: 1px solid var(--line);
+}
+.chat-pending.hidden {
+  display: none;
+}
+.chat-pending-item {
+  position: relative;
+}
+.chat-pending-item img {
+  height: 56px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  display: block;
+}
+.chat-pending-item button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--text);
+  color: var(--surface);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+.chat-pending-item button svg {
+  width: 12px;
+  height: 12px;
+}
+.chat-thumb {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.chat-flag {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 2px;
+  vertical-align: middle;
+}
+.chat-flag:hover {
+  color: var(--red);
+}
