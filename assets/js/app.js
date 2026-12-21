@@ -389,6 +389,7 @@
       diagnostic: t('diagnosticTitle'),
       tools: t('toolsTitle'),
       wrong: t('wrong'),
+      coach: t('coachSession'),
       oldTopics: t('oldOnlyQuiz'),
     })[q.mode] || t('chapterQuiz');
   }
@@ -724,6 +725,7 @@
         quiz.answers[quiz.index] = i;
       }
       render();
+      autoWhy();
       return;
     }
 
@@ -736,6 +738,7 @@
     state.wrongQuestionIds = [...ids];
     save();
     render();
+    autoWhy();
   }
 
   function recordAttempt() {
@@ -783,6 +786,63 @@
     if (quiz.mode === 'diagnostic') markDiagnosticTopics();
     recordAttempt();
     render();
+    if (quiz.mode === 'coach') askSummary();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Session with the coach: 10 missed questions in the normal quiz (the app grades),
+  // the coach explains each mistake, then sums up the session. Counts like any quiz.
+  // ---------------------------------------------------------------------------
+
+  const COACH_SESSION_SIZE = 10;
+
+  /** The missed list, most missed first (misses counted over every attempt), ties in random order. */
+  function coachSessionQuestions() {
+    const misses = new Map();
+    (state.quizAttempts || []).forEach(a => (a.missedIds || (a.reviewItems || []).map(x => x.id))
+      .forEach(id => misses.set(id, (misses.get(id) || 0) + 1)));
+    return shuffleList(wrongQuestions()).sort((a, b) => (misses.get(b.id) || 0) - (misses.get(a.id) || 0)).slice(0, COACH_SESSION_SIZE);
+  }
+
+  function startCoachSession() {
+    const questions = coachSessionQuestions();
+    if (questions.length) startQuiz('coach', questions);
+    else toast(t('coachSessionEmpty'));
+  }
+
+  /** In a coach session, a wrong answer asks the coach "Why?" once per question. */
+  function autoWhy() {
+    if (quiz?.mode !== 'coach') return;
+    const q = quiz.questions[quiz.index];
+    const a = quiz.answers[quiz.index];
+    if (!answerIsComplete(q, a) || answerIsCorrect(q, a) || quiz.whyAsked?.[quiz.index]) return;
+    (quiz.whyAsked ||= {})[quiz.index] = true;
+    askWhy(q, a);
+  }
+
+  /** "Why?": the coach gets this question as answered and corrected, whatever page is open. */
+  function askWhy(q, picked) {
+    openChat();
+    sendChat(t('whyMessage'), {
+      label: t('askWhyTitle'),
+      text: `Question Andrey has already answered; the app has corrected it:\n${describeQuestion(q, picked)}`,
+      question: q,
+    });
+  }
+
+  /** End of a coach session: every question with its sheet title, so the coach can name what to reread. */
+  function askSummary() {
+    const lines = quiz.questions.map((q, i) => {
+      const a = quiz.answers[i];
+      const sheet = loc(getTopic(q.lessonId, q.topicId)?.title) || q.topicId || '?';
+      return `${i + 1}. ${answerIsCorrect(q, a) ? 'RIGHT' : 'WRONG'} | sheet "${sheet}"\n${loc(q.question)}\n`
+        + `${q.options.map((o, j) => `${LETTERS[j]}) ${loc(o)}`).join('\n')}\nCorrect: ${letterList(q.answer)} | Andrey: ${letterList(a) || 'none'}`;
+    });
+    openChat();
+    sendChat(t('summaryMessage'), {
+      label: t('coachSession'),
+      text: `Coach session finished: ${countCorrect()}/${quiz.questions.length} right. Every question of the session:\n\n${lines.join('\n\n')}`.slice(0, 9000),
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1040,10 +1100,11 @@
       : `<div class="result-answer bad"><small>${t('yourAnswerLabel')}</small>${t('unansweredReview')}</div>`;
     const isAdded = (state.revisionItems || []).includes(`question:${q.id}`);
     const action = extra.action || `<button class="btn btn-sm" data-action="add-question-revision" data-id="${safe(q.id)}" ${isAdded ? 'disabled' : ''}>${t(isAdded ? 'addedToSheet' : 'add')}</button>`;
+    const why = extra.why ? `<button class="btn btn-sm" data-action="ask-why-item" data-id="${safe(q.id)}" title="${safe(t('askWhyTitle'))}">${t('askWhy')}</button>` : '';
     const body = `${ok || extra.flagged ? '' : yours}
       <div class="result-answer good"><small>${t('rightAnswer')}</small>${lettered(q.options, correctIndexes)}<p>${safe(loc(q.explanation))}</p></div>
       ${others ? `<details class="result-others"><summary>${t('otherOptions')}</summary><ul>${others}</ul></details>` : ''}
-      <div class="result-card-actions">${action}</div>`;
+      <div class="result-card-actions">${why}${action}</div>`;
     const mark = extra.flagged ? '⚑' : ok ? '✓' : '✗';
     const head = `<div class="result-card-meta"><span class="result-mark ${tone}">${mark}</span>${number ? `Q${number} · ` : ''}${q.domain ? domainName(q.domain) : ''}${partialBadge}${extra.badge ? `<span class="result-badge">${extra.badge}</span>` : ''}</div>
       <div class="result-question">${questionHtml(q.question)}</div>${extra.note || ''}`;
@@ -1113,6 +1174,7 @@
           <p>${correct} / ${total} ${t('correct')}</p>
           ${isTopic && score === 100 ? `<b>${t('confident')}</b>` : ''}
           ${quiz.mode === 'diagnostic' ? renderDiagnosticDetails() : ''}
+          ${quiz.mode === 'coach' ? `<p class="muted">${t('coachSummaryReady')}</p><button class="btn btn-primary" data-action="chat-open">${t('coachSummaryOpen')}</button>` : ''}
           <div class="quiz-result-actions">${next ? `<button class="btn btn-primary" data-action="next-topic">${t('nextTopic')}</button>` : ''}${topic ? `<button class="btn" data-action="return-topic">${t('backTopic')}</button>` : ''}<button class="btn" data-action="retry">${t('retry')}</button><button class="btn" data-page="practice">${t('back')}</button></div>
         </div>
       </div>`;
@@ -1175,7 +1237,7 @@
     }).join('');
 
     const feedback = has
-      ? `<div class="answer-feedback ${correctAnswer ? 'correct' : 'incorrect'}"><b>${correctAnswer ? t('rightAnswer') : t('needsReview')}</b><br>${safe(loc(q.explanation))}</div>
+      ? `<div class="answer-feedback ${correctAnswer ? 'correct' : 'incorrect'}"><b>${correctAnswer ? t('rightAnswer') : t('needsReview')}</b><br>${safe(loc(q.explanation))}${correctAnswer || quiz.mode === 'coach' ? '' : `<div class="answer-why"><button class="btn btn-sm" data-action="ask-why" title="${safe(t('askWhyTitle'))}">${t('askWhy')}</button></div>`}</div>
         <details>
           <summary>${t('why')}</summary>
           <ul>${q.options.map((o, j) => (correctIndexes.includes(j) ? '' : `<li><b>${LETTERS[j]}. ${safe(loc(o))}</b>: ${safe(q.distractorExplanations?.[state.lang]?.[j] || '')}</li>`)).join('')}</ul>
@@ -1362,6 +1424,7 @@
     const list = ranked.length
       ? ranked.map(({ item, count, occurrences, oldCount }) => resultCard(reviewItemToQuestion(item), item.selected, null, true, {
         badge: `${count} ${t('errorCount')}`,
+        why: true,
         note: `<p class="result-note">${t('missedInAttempts')}: ${safe(occurrences.join(' · '))}</p>${oldCount ? `<p class="old-miss-note">${t('oldMissNote').replace('{n}', oldCount)}</p>` : ''}`,
       })).join('')
       : `<p class="muted">${t('noMockErrors')}</p>`;
@@ -1444,6 +1507,9 @@
       practiceCard('↻', t('wrong'),
         `<p>${wrong.length} · ${t('retryWrong')}</p>`,
         `<button class="btn ${wrong.length ? 'btn-primary' : ''}" data-action="wrong-start" ${wrong.length ? '' : 'disabled'}>${t('review')}</button>`),
+      practiceCard('◎', t('coachSession'),
+        `<p>${t('coachSessionDesc')}</p>`,
+        `<button class="btn ${wrong.length ? 'btn-primary' : ''}" data-action="coach-start" ${wrong.length ? '' : 'disabled'}>${t('coachSessionStart')}</button>`),
       practiceCard('⚑', t('flaggedTitle'),
         `<p>${flagged.length} · ${t('flaggedDesc')}</p>`,
         `<button class="btn ${flagged.length ? 'btn-primary' : ''}" data-action="flagged-start" ${flagged.length ? '' : 'disabled'}>${t('flaggedStart')}</button>`),
@@ -2077,7 +2143,8 @@
 - Never invent Salesforce features, limits, editions, licences or defaults. You cannot browse the web. If the answer is not in the context and you are not fully certain (a number, a limit, an edition or licence, a default, a recent feature), do not guess: start that part with the label "À vérifier :" when you answer in French, or "To check:" when you answer in English (one label only), give your best lead, and tell him to check help.salesforce.com.
 - Answer in the language of his message (French by default), keep Salesforce feature names in English. Be short: 3 to 8 sentences or bullets.`;
 
-  const chat = { messages: [], busy: false, provider: '', index: null, lang: '', pending: [] }; // pending: screenshots to send
+  // pending: screenshots to send; queue: automatic questions (Why?, summary) waiting for the current answer
+  const chat = { messages: [], busy: false, provider: '', index: null, lang: '', pending: [], queue: [] };
 
   const ICON_CHAT = `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`;
   const ICON_CLOSE = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
@@ -2261,7 +2328,12 @@
     return { text, links: [], meta: `Gemini | ${Math.round((Date.now() - started) / 100) / 10} s | ${t('chatNotWebChecked')}` };
   }
 
-  async function sendChat(question) {
+  /** screenOverride: what the coach sees instead of the open page (a "Why?" from a list, the session summary). */
+  async function sendChat(question, screenOverride = null) {
+    if (chat.busy && screenOverride) {
+      chat.queue.push([question, screenOverride]);
+      return;
+    }
     const images = chat.pending;
     const text = String(question || '').trim() || (images.length ? t('chatImageOnly') : '');
     if (!text || chat.busy) return;
@@ -2270,7 +2342,7 @@
     chat.messages.push({ role: 'user', content: text, images });
     chat.busy = true;
     renderChatMessages();
-    const screen = chatScreen();
+    const screen = screenOverride || chatScreen();
     const payload = {
       lang: state.lang,
       screen: screen.label,
@@ -2301,6 +2373,8 @@
     } finally {
       chat.busy = false;
       renderChatMessages();
+      const next = chat.queue.shift();
+      if (next) sendChat(...next);
     }
   }
 
@@ -2440,9 +2514,14 @@
     }
   }
 
+  function openChat() {
+    if ($('#chatPanel')?.classList.contains('hidden')) toggleChat();
+  }
+
   function toggleChat() {
     const panel = $('#chatPanel');
     panel.classList.toggle('hidden');
+    document.body.classList.toggle('chat-open', !panel.classList.contains('hidden'));
     if (!panel.classList.contains('hidden')) {
       updateChatScreenLine();
       $('#chatInput')?.focus();
@@ -2513,6 +2592,14 @@
     'wrong-start': () => {
       if (wrongQuestions().length) startQuiz('wrong', wrongQuestions());
     },
+    'coach-start': startCoachSession,
+    'ask-why': () => askWhy(quiz.questions[quiz.index], quiz.answers[quiz.index]),
+    'ask-why-item': el => {
+      const row = hardMissRows(getMockHistory(), hardQuestionIds()).get(el.dataset.id);
+      // The saved copy has no sheet link: take it from the bank, so the coach gets the topic sheet.
+      const bank = allQuestionBank().find(q => q.id === el.dataset.id);
+      if (row) askWhy({ ...reviewItemToQuestion(row.item), lessonId: bank?.lessonId, topicId: bank?.topicId }, row.item.selected);
+    },
     'flagged-start': () => {
       if (flaggedQuestions().length) startQuiz('flagged', flaggedQuestions());
     },
@@ -2535,6 +2622,7 @@
       if (quiz.mode === 'mock') startMock(quiz.seriesNo);
       else if (quiz.mode === 'diagnostic') startDiagnostic();
       else if (quiz.mode === 'tools') startToolDrill();
+      else if (quiz.mode === 'coach') startCoachSession();
       else startQuiz(quiz.mode, quiz.questions, quiz.topicId);
     },
     'diagnostic-start': startDiagnostic,
@@ -2629,6 +2717,7 @@
     export: exportBackup,
     import: () => $('#importFile').click(),
     'chat-toggle': toggleChat,
+    'chat-open': openChat,
     'chat-suggest': el => sendChat(el.dataset.text),
     'chat-flag': el => flagChatAnswer(Number(el.dataset.index)),
     'chat-unattach': el => {
@@ -2637,6 +2726,7 @@
     },
     'chat-clear': () => {
       chat.messages = [];
+      chat.queue = [];
       renderChatMessages();
     },
     'ai-key-save': () => {
