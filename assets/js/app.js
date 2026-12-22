@@ -648,7 +648,7 @@
     const saved = quiz && !quiz.finished ? quiz : savedQuiz();
     if (!saved) return '';
     const answered = Object.values(saved.answers || {}).filter(a => selectedList(a).length).length;
-    const label = saved.mode === 'mock' ? `${t('mock')} · ${t('mockSet')} ${saved.seriesNo}` : quizTitle(saved);
+    const label = saved.mode === 'mock' ? `${t('mock')} · ${seriesLabel(saved.seriesNo)}` : quizTitle(saved);
     const left = saved.mode === 'mock'
       ? ` · ${formatClock(Math.ceil((saved === quiz ? Math.max(0, quiz.deadline - Date.now()) : saved.remainingMs || 0) / 1000))} ${t('resumeTimeLeft')}` : '';
     return `<section class="panel resume-card">
@@ -820,7 +820,8 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Endless flow and "Questions to review" as a flow: one question at a time; a missed
+  // "Questions to review" as a flow (the endless flow of V1.18.0 was replaced by unique series in V1.19.0;
+  // its code stays so that an open one can still be resumed): one question at a time; a missed
   // question comes back FLOW_GAP questions later until answered right. Only the first
   // answer to each question in a session counts in the projection: those are recorded
   // as a quiz attempt every FLOW_PACK answers (the open flow itself is saved like any quiz).
@@ -1106,17 +1107,37 @@
 
   // Series 1 is the built-in Easy set; others carry `difficulty` in their manifest.
   const SERIES_LEVEL_KEYS = { easy: 'mockEasy', medium: 'mockMedium', hard: 'mockHard' };
+
+  // Unique series: 60 questions drawn at random from the Medium and Hard series at each start.
+  // Recorded as mock attempts with series number 0, so they count like a real series.
+  const UNIQUE_SERIES = 0;
+  const seriesLabel = no => (no === UNIQUE_SERIES ? t('uniqueSeries') : `${t('mockSet')} ${no}`);
+
+  /** Exam split per domain (weight % of 60: 9/9/6/6/6/10/9/5), about 25 % "Choose 2" in each domain. */
+  function uniqueSeriesQuestions() {
+    const ids = new Set((DATA.mockQuestionSets || []).filter(s => s.difficulty === 'medium' || s.difficulty === 'hard').flatMap(s => s.questionIds));
+    const pool = (DATA.hardMockQuestions || []).filter(q => ids.has(q.id));
+    return domains.flatMap(d => {
+      const n = Math.round(d.weight * MOCK_SIZE / 100);
+      const inDomain = pool.filter(q => q.domain === d.id);
+      const multi = shuffleList(inDomain.filter(q => q.type === 'multiple')).slice(0, Math.round(n / 4));
+      const single = shuffleList(inDomain.filter(q => q.type !== 'multiple')).slice(0, n - multi.length);
+      return [...multi, ...single];
+    });
+  }
   function seriesDifficulty(seriesNo) {
     const difficulty = (DATA.mockQuestionSets || []).find(x => x.seriesNo === seriesNo)?.difficulty;
     return SERIES_LEVEL_KEYS[difficulty] ? difficulty : 'easy';
   }
 
   function startMock(seriesNo) {
-    const selected = Number(seriesNo) || 1;
+    const selected = Number.isInteger(Number(seriesNo)) ? Number(seriesNo) : 1;
     const seriesAttempts = getMockHistory().filter(a => !a.legacy && a.seriesNo === selected);
     const last = [...seriesAttempts].reverse().find(a => Array.isArray(a.questionIds));
     const byId = new Map(allQuestionBank().map(q => [q.id, q]));
-    const qs = last ? last.questionIds.map(id => byId.get(id)).filter(Boolean) : getMockSeriesQuestions(selected);
+    // A unique series is a new draw every time (also on "Retry").
+    const qs = selected === UNIQUE_SERIES ? uniqueSeriesQuestions()
+      : last ? last.questionIds.map(id => byId.get(id)).filter(Boolean) : getMockSeriesQuestions(selected);
     if (qs.length !== MOCK_SIZE) {
       toast(t('bankIncomplete'));
       return;
@@ -1264,7 +1285,7 @@
       ? items.map(x => resultCard(x.q, x.a, x.i + 1, false)).join('')
       : errors.length ? errors.map(x => resultCard(x.q, x.a, x.i + 1)).join('') : `<p class="panel-subtitle">${t('seriesAllCorrect')}</p>`;
 
-    return `${heading(t('results'), `${t('mock')} · ${t('mockSet')} ${quiz.seriesNo}`, `${correct} / ${total} ${t('correct')}`)}
+    return `${heading(t('results'), `${t('mock')} · ${seriesLabel(quiz.seriesNo)}`, `${correct} / ${total} ${t('correct')}`)}
       <div class="results-page">
         <section class="result-summary">
           <div class="result-score">
@@ -1329,7 +1350,7 @@
       return `<button class="mock-nav-button ${classes}" data-action="mock-goto" data-index="${n}">${n + 1}</button>`;
     }).join('');
 
-    return `${heading(t('mock'), `${t('mock')} · ${t('mockSet')} ${quiz.seriesNo}`, t('timed'))}
+    return `${heading(t('mock'), `${t('mock')} · ${seriesLabel(quiz.seriesNo)}`, t('timed'))}
       <div class="practice-workspace">
         <div class="quiz-meta"><span>${t('time')} <b class="mock-clock">${formatClock(remain)}</b></span><span>${answered}/60</span></div>
         <div class="mock-question-nav">${questionNav}</div>
@@ -1452,7 +1473,7 @@
   function renderMockSeriesDetails(seriesNo, history = getMockHistory()) {
     const attempts = history.filter(a => a.seriesNo === seriesNo);
     if (!attempts.length) {
-      return `<div class="mock-series-details empty-state"><strong>${t('seriesResult')} · ${t('mockSet')} ${seriesNo}</strong><p>${t('seriesNoResult')}</p></div>`;
+      return `<div class="mock-series-details empty-state"><strong>${t('seriesResult')} · ${seriesLabel(seriesNo)}</strong><p>${t('seriesNoResult')}</p></div>`;
     }
 
     const tries = attempts.map((attempt, index) => {
@@ -1477,7 +1498,7 @@
       </section>`;
     }).join('');
 
-    return `<div class="mock-series-details"><h3>${t('seriesResult')} · ${t('mockSet')} ${seriesNo}</h3>${tries}</div>`;
+    return `<div class="mock-series-details"><h3>${t('seriesResult')} · ${seriesLabel(seriesNo)}</h3>${tries}</div>`;
   }
 
   /** IDs of Hard-level questions: Hard mock series and the "Which tool?" drill. */
@@ -1524,7 +1545,7 @@
         row.item = item;
         row.count++;
         const tryNo = history.filter(a => a.seriesNo === attempt.seriesNo).indexOf(attempt) + 1;
-        row.occurrences.push(`${t('mockSet')} ${attempt.seriesNo} · ${t('tryLabel')} ${tryNo}`);
+        row.occurrences.push(`${seriesLabel(attempt.seriesNo)} · ${t('tryLabel')} ${tryNo}`);
         byId.set(item.id, row);
       });
     });
@@ -1613,11 +1634,16 @@
       const items = seriesAttempts.filter(x => seriesDifficulty(x.seriesNo) === level);
       return items.length ? `<div class="series-level"><div class="series-level-label ${level}">${t(SERIES_LEVEL_KEYS[level])}</div><div class="mock-series-grid">${items.map(choiceCard).join('')}</div></div>` : '';
     }).join('');
+    const uniqueTries = history.filter(a => a.seriesNo === UNIQUE_SERIES);
+    const uniqueLast = uniqueTries.at(-1);
+    const uniqueRow = `<div class="series-level"><div class="series-level-label unique">${t('mockUnique')}</div><div class="mock-series-grid">
+        <label class="mock-series-choice"><input type="radio" name="mockSeries" value="${UNIQUE_SERIES}"><span class="mock-series-copy"><strong>${t('uniqueNew')}</strong><small>${uniqueLast ? `${uniqueTries.length} ${t('uniqueDone')} · ${t('seriesLatest')}: ${uniqueLast.score}%` : t('uniqueHint')}</small></span><span class="mock-series-mark">+</span></label>
+      </div></div>`;
 
     const mockTab = `<section class="panel mock-series-panel">
         <div class="panel-header"><div><h2>${t('mock')}</h2><p>${t('timed')} · ${t('seriesInstruction')}</p></div>
           <button class="btn btn-primary" data-action="start-mock">${t('startMockSet')}</button></div>
-        <div role="radiogroup" aria-label="${t('chooseMockSet')}">${levelRows}</div>
+        <div role="radiogroup" aria-label="${t('chooseMockSet')}">${levelRows}${uniqueRow}</div>
         <details class="series-history"><summary>${t('seriesHistory')}</summary><div id="mockSeriesDetails">${renderMockSeriesDetails(defaultSeries, history)}</div></details>
       </section>`;
 
@@ -1628,9 +1654,6 @@
       practiceCard('⇄', t('toolsTitle'),
         `<p>${t('toolsDesc')}</p><div class="panel-subtitle">${(DATA.toolDrill || []).length} ${t('toolsBank')}</div>`,
         `<button class="btn btn-primary" data-action="tools-start" ${(DATA.toolDrill || []).length ? '' : 'disabled'}>${t('start')}</button>`),
-      practiceCard('∞', t('flowTitle'),
-        `<p>${t('flowDesc')}</p><div class="panel-subtitle">${flowPool('flow').length} ${t('flowBank')}</div>`,
-        `<button class="btn btn-primary" data-action="flow-start">${t('flowStart')}</button>`),
       practiceCard('◉', t('chapterQuiz'),
         `<p>${t('chapterQuizDesc')}</p><div class="panel-subtitle">${DATA.questions.length} ${t('practiceBank')}</div>`,
         `<button class="btn" data-action="start-quiz">${t('start')}</button>`),
@@ -1995,7 +2018,7 @@
     const stats = [
       stat('◎', t('projectionTitle'), p ? `${p.projected}%` : '-', p ? `${p.low}-${p.high}%` : t('noData'), 'purple'),
       stat('◆', t('hardSeen'), p ? String(p.hardSeen) : '0', t('hardSeenNote')),
-      stat('↗', t('lastMock'), lastMock ? `${lastMock.score}%` : '-', lastMock ? `${t('mockSet')} ${lastMock.seriesNo}` : t('noData'), 'amber'),
+      stat('↗', t('lastMock'), lastMock ? `${lastMock.score}%` : '-', lastMock ? seriesLabel(lastMock.seriesNo) : t('noData'), 'amber'),
       stat('✓', t('mastered'), String(confidentTopics().length), `${overall()}% ${t('topics')}`, 'green'),
     ].join('');
 
@@ -2724,7 +2747,6 @@
       if (pool.length) startQuiz('oldTopics', shuffleList(pool).slice(0, OLD_CHECK_SIZE));
     },
     'wrong-start': () => startFlow('wrongFlow'),
-    'flow-start': () => startFlow('flow'),
     'flow-finish': finishFlow,
     'coach-start': startCoachSession,
     'ask-why': () => askWhy(quiz.questions[quiz.index], quiz.answers[quiz.index]),

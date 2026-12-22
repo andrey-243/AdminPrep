@@ -2523,6 +2523,9 @@ body[data-theme="dark"] .starter-callout {
 .series-level-label.hard {
   color: var(--red);
 }
+.series-level-label.unique {
+  color: var(--primary);
+}
 .series-history summary {
   cursor: pointer;
   font-weight: 650;
