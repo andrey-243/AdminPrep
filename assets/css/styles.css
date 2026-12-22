@@ -1088,6 +1088,19 @@ a {
   margin-top: 20px;
   gap: 10px;
 }
+.quiz-footer-right {
+  display: flex;
+  gap: 10px;
+}
+/* Endless flow: tag on a missed question that comes back */
+.flow-repeat {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--red-bg);
+  color: #983b3b;
+  font-weight: 700;
+}
 .comparison-table {
   width: 100%;
   border-collapse: separate;

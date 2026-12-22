@@ -389,6 +389,8 @@
       diagnostic: t('diagnosticTitle'),
       tools: t('toolsTitle'),
       wrong: t('wrong'),
+      wrongFlow: t('wrong'),
+      flow: t('flowTitle'),
       coach: t('coachSession'),
       oldTopics: t('oldOnlyQuiz'),
     })[q.mode] || t('chapterQuiz');
@@ -617,7 +619,12 @@
   const clearQuizProgress = () => localStorage.removeItem(QUIZ_KEY);
 
   /** Starting another quiz replaces the one in progress: ask first. */
-  const canReplaceQuiz = () => !savedQuiz() || confirm(t('replaceQuizConfirm'));
+  const canReplaceQuiz = () => {
+    const prev = savedQuiz();
+    if (prev && !confirm(t('replaceQuizConfirm'))) return false;
+    if (prev?.flow) flushFlow(prev); // first answers of an open flow still count
+    return true;
+  };
 
   function resumeQuiz() {
     // Same quiz still open in this tab: keep it as it is (its clock is still running).
@@ -725,6 +732,7 @@
         quiz.answers[quiz.index] = i;
       }
       render();
+      flowAfterAnswer();
       autoWhy();
       return;
     }
@@ -738,6 +746,7 @@
     state.wrongQuestionIds = [...ids];
     save();
     render();
+    flowAfterAnswer();
     autoWhy();
   }
 
@@ -808,6 +817,121 @@
     const questions = coachSessionQuestions();
     if (questions.length) startQuiz('coach', questions);
     else toast(t('coachSessionEmpty'));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Endless flow and "Questions to review" as a flow: one question at a time; a missed
+  // question comes back FLOW_GAP questions later until answered right. Only the first
+  // answer to each question in a session counts in the projection: those are recorded
+  // as a quiz attempt every FLOW_PACK answers (the open flow itself is saved like any quiz).
+  // ---------------------------------------------------------------------------
+
+  const FLOW_GAP = 3;
+  const FLOW_PACK = 10;
+  const FLOW_MODES = new Set(['flow', 'wrongFlow']);
+
+  /** Endless flow: lessons, Medium and Hard series, tool drill (Easy series left out). Review flow: the missed list. */
+  function flowPool(mode) {
+    return mode === 'wrongFlow' ? wrongQuestions()
+      : [...(DATA.questions || []), ...(DATA.hardMockQuestions || []), ...(DATA.toolDrill || [])];
+  }
+
+  function startFlow(mode) {
+    const pool = shuffleList(flowPool(mode).map(q => q.id));
+    if (!pool.length) { toast(t(mode === 'wrongFlow' ? 'wrongFlowCleared' : 'noQuestions')); return; }
+    if (!canReplaceQuiz()) return;
+    clearInterval(mockTimer);
+    quiz = {
+      mode, questions: [], index: -1, answers: {}, finished: false,
+      // Plain JSON only: the open flow is saved and resumed like any quiz.
+      flow: { pool, pending: [], buffer: [], done: {}, repeats: {}, answered: 0, right: 0, fixed: 0, recorded: 0 },
+    };
+    flowNext();
+    page = 'quiz';
+    render();
+  }
+
+  /** Next question: a missed one whose turn has come, else a new one; comebacks only once the pool is empty. */
+  function flowNext() {
+    const f = quiz.flow;
+    const pos = quiz.questions.length;
+    let id = null;
+    let repeat = true;
+    const due = f.pending.findIndex(x => x.due <= pos);
+    if (due >= 0) id = f.pending.splice(due, 1)[0].id;
+    else if (f.pool.length) { id = f.pool.shift(); repeat = false; }
+    else if (f.pending.length) id = f.pending.shift().id;
+    const q = id && allQuestionBank().find(b => b.id === id);
+    if (!q) { finishFlow(); return; }
+    quiz.questions.push(shuffleQ(q));
+    quiz.index = pos;
+    if (repeat) f.repeats[pos] = true;
+  }
+
+  function flowAfterAnswer() {
+    const f = quiz?.flow;
+    if (!f) return;
+    const i = quiz.index;
+    const q = quiz.questions[i];
+    const a = quiz.answers[i];
+    if (!answerIsComplete(q, a) || f.done[i]) return;
+    f.done[i] = true;
+    const ok = answerIsCorrect(q, a);
+    const ids = new Set(state.wrongQuestionIds || []);
+    if (ok) ids.delete(q.id);
+    else ids.add(q.id);
+    state.wrongQuestionIds = [...ids];
+    if (f.repeats[i]) {
+      if (ok) f.fixed++;
+    } else {
+      f.buffer.push({ id: q.id, ok, credit: answerCredit(q, a) });
+      f.answered++;
+      if (ok) f.right++;
+    }
+    if (!ok) f.pending.push({ id: q.id, due: i + 1 + FLOW_GAP });
+    if (f.buffer.length >= FLOW_PACK) flushFlow();
+    save();
+    render();
+  }
+
+  /** Records the first answers not yet recorded as one quiz attempt (same shape as recordAttempt). */
+  function flushFlow(q = quiz) {
+    const buffer = q?.flow?.buffer || [];
+    if (!buffer.length) return;
+    const missedIds = buffer.filter(x => !x.ok).map(x => x.id);
+    const correct = buffer.length - missedIds.length;
+    state.quizAttempts.push({
+      date: new Date().toISOString(), score: Math.round(correct / buffer.length * 100), mode: q.mode, correct, total: buffer.length,
+      questionIds: buffer.map(x => x.id), missedIds,
+      partialCredits: Object.fromEntries(buffer.filter(x => x.credit > 0 && x.credit < 1).map(x => [x.id, x.credit])),
+    });
+    q.flow.recorded += buffer.length;
+    q.flow.buffer = [];
+    save();
+  }
+
+  function finishFlow() {
+    flushFlow();
+    quiz.finished = true;
+    clearQuizProgress();
+    render();
+  }
+
+  function renderFlowResults() {
+    const f = quiz.flow;
+    const score = f.answered ? Math.round(f.right / f.answered * 100) : 0;
+    const cleared = quiz.mode === 'wrongFlow' && !(state.wrongQuestionIds || []).length;
+    return `${heading(t('results'), quizTitle())}
+      <div class="practice-workspace">
+        <div class="quiz-card" style="text-align:center">
+          <h2 style="font-size:36px">${score}%</h2>
+          <p>${f.right} / ${f.answered} ${t('flowFirstRight')}</p>
+          ${f.fixed ? `<p class="muted">${t('flowFixed').replace('{n}', f.fixed)}</p>` : ''}
+          ${cleared ? `<p><b>${t('wrongFlowCleared')}</b></p>` : ''}
+          <p class="muted">${t('flowCounted')}</p>
+          <div class="quiz-result-actions"><button class="btn btn-primary" data-action="retry">${t('retry')}</button><button class="btn" data-page="practice">${t('back')}</button></div>
+        </div>
+      </div>`;
   }
 
   /** In a coach session, a wrong answer asks the coach "Why?" once per question. */
@@ -1245,18 +1369,24 @@
       : '';
 
     const backButton = `<button class="btn" data-page="${quiz.mode === 'topic' ? 'lesson' : 'practice'}">${quiz.mode === 'topic' ? t('backTopic') : t('back')}</button>`;
-    const nextButton = has ? `<button class="btn btn-primary" data-action="next-question">${i === total - 1 ? t('results') : t('next')}</button>` : '';
+    const f = quiz.flow;
+    const nextButton = has ? `<button class="btn btn-primary" data-action="next-question">${!f && i === total - 1 ? t('results') : t('next')}</button>` : '';
+    const finishButton = f ? `<button class="btn" data-action="flow-finish">${t('flowFinish')}</button>` : '';
+    // Flow: running counts instead of "n of total"; a missed question that comes back is tagged.
+    const meta = f
+      ? `<span>${f.answered} ${t('flowAnswered')} · ${f.right} ${t('flowRight')}${f.pending.length ? ` · ${f.pending.length} ${t('flowComingBack')}` : ''}${quiz.mode === 'wrongFlow' ? ` · ${f.pool.length} ${t('flowLeft')}` : ''}${f.repeats[i] ? ` <b class="flow-repeat">${t('flowRepeat')}</b>` : ''}</span>`
+      : `<span>${i + 1} ${t('of') || '/'} ${total}</span>`;
 
     return `${heading(quizTitle(), quizTitle())}
       <div class="practice-workspace">
         <article class="quiz-card">
-          <div class="quiz-meta"><span>${i + 1} ${t('of') || '/'} ${total}</span><span>${safe(getLesson(q.lessonId)?.shortTitle || '')}</span></div>
-          ${progressBar((i + 1) / total * 100)}
+          <div class="quiz-meta">${meta}<span>${safe(getLesson(q.lessonId)?.shortTitle || '')}</span></div>
+          ${f ? '' : progressBar((i + 1) / total * 100)}
           <h2>${questionHtml(q.question)}</h2>
           ${selectionHint(q)}
           <div class="answer-list">${options}</div>
           ${feedback}
-          <div class="quiz-footer">${backButton}${nextButton}</div>
+          <div class="quiz-footer">${backButton}<span class="quiz-footer-right">${finishButton}${nextButton}</span></div>
         </article>
       </div>`;
   }
@@ -1264,7 +1394,7 @@
   function renderQuiz() {
     if (!quiz?.questions.length) return heading(t('practiceTitle'), t('noQuestions'));
     const isMock = quiz.mode === 'mock';
-    if (quiz.finished) return isMock ? renderMockResults() : renderQuizResults();
+    if (quiz.finished) return isMock ? renderMockResults() : quiz.flow ? renderFlowResults() : renderQuizResults();
     return isMock ? renderMockQuestion() : renderPracticeQuestion();
   }
 
@@ -1498,6 +1628,9 @@
       practiceCard('⇄', t('toolsTitle'),
         `<p>${t('toolsDesc')}</p><div class="panel-subtitle">${(DATA.toolDrill || []).length} ${t('toolsBank')}</div>`,
         `<button class="btn btn-primary" data-action="tools-start" ${(DATA.toolDrill || []).length ? '' : 'disabled'}>${t('start')}</button>`),
+      practiceCard('∞', t('flowTitle'),
+        `<p>${t('flowDesc')}</p><div class="panel-subtitle">${flowPool('flow').length} ${t('flowBank')}</div>`,
+        `<button class="btn btn-primary" data-action="flow-start">${t('flowStart')}</button>`),
       practiceCard('◉', t('chapterQuiz'),
         `<p>${t('chapterQuizDesc')}</p><div class="panel-subtitle">${DATA.questions.length} ${t('practiceBank')}</div>`,
         `<button class="btn" data-action="start-quiz">${t('start')}</button>`),
@@ -1505,7 +1638,7 @@
 
     const reviewTab = `<div class="grid practice-grid review-actions">${[
       practiceCard('↻', t('wrong'),
-        `<p>${wrong.length} · ${t('retryWrong')}</p>`,
+        `<p>${wrong.length} · ${t('wrongFlowDesc')}</p>`,
         `<button class="btn ${wrong.length ? 'btn-primary' : ''}" data-action="wrong-start" ${wrong.length ? '' : 'disabled'}>${t('review')}</button>`),
       practiceCard('◎', t('coachSession'),
         `<p>${t('coachSessionDesc')}</p>`,
@@ -1817,12 +1950,13 @@
   function renderProjection(p, pp) {
     if (!p) return `<section class="panel projection-card"><h2>${t('projectionTitle')}</h2><p class="muted">${t('projectionEmpty')}</p></section>`;
     const extra = Math.max(0, pp.projected - p.projected);
+    const flowAnswers = realAttempts().filter(a => FLOW_MODES.has(a.mode)).reduce((n, a) => n + (a.total || 0), 0);
     const verdictText = { ready: t('verdictReady'), borderline: t('verdictBorderline'), notReady: t('verdictNotReady'), needHard: t('verdictNeedHard') }[p.verdict];
     return `<section class="panel projection-card">
         <div class="projection-head">
           <div>
             <h2>${t('projectionTitle')}</h2>
-            <p class="muted">${t('projectionBasis').replace('{hard}', p.hardSeen).replace('{other}', p.otherSeen)}</p>
+            <p class="muted">${t('projectionBasis').replace('{hard}', p.hardSeen).replace('{other}', p.otherSeen)}${flowAnswers ? ` ${t('projectionFlow').replace('{n}', flowAnswers)}` : ''}</p>
           </div>
           <span class="verdict-chip ${p.verdict}">${verdictText}</span>
         </div>
@@ -2589,9 +2723,9 @@
       const pool = oldTopicHardQuestions();
       if (pool.length) startQuiz('oldTopics', shuffleList(pool).slice(0, OLD_CHECK_SIZE));
     },
-    'wrong-start': () => {
-      if (wrongQuestions().length) startQuiz('wrong', wrongQuestions());
-    },
+    'wrong-start': () => startFlow('wrongFlow'),
+    'flow-start': () => startFlow('flow'),
+    'flow-finish': finishFlow,
     'coach-start': startCoachSession,
     'ask-why': () => askWhy(quiz.questions[quiz.index], quiz.answers[quiz.index]),
     'ask-why-item': el => {
@@ -2611,7 +2745,10 @@
 
     answer: el => setAnswer(Number(el.dataset.index)),
     'next-question': () => {
-      if (quiz.index < quiz.questions.length - 1) {
+      if (quiz.flow) {
+        flowNext();
+        if (!quiz.finished) render();
+      } else if (quiz.index < quiz.questions.length - 1) {
         quiz.index++;
         render();
       } else {
@@ -2619,7 +2756,8 @@
       }
     },
     retry: () => {
-      if (quiz.mode === 'mock') startMock(quiz.seriesNo);
+      if (quiz.flow) startFlow(quiz.mode);
+      else if (quiz.mode === 'mock') startMock(quiz.seriesNo);
       else if (quiz.mode === 'diagnostic') startDiagnostic();
       else if (quiz.mode === 'tools') startToolDrill();
       else if (quiz.mode === 'coach') startCoachSession();
@@ -2629,6 +2767,8 @@
     'resume-quiz': resumeQuiz,
     'discard-quiz': () => {
       if (!confirm(t('discardQuizConfirm'))) return;
+      const open = quiz && !quiz.finished ? quiz : savedQuiz();
+      if (open?.flow) flushFlow(open); // answers already given in a flow still count
       clearQuizProgress();
       if (quiz && !quiz.finished) {
         clearInterval(mockTimer);
